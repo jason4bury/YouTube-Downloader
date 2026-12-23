@@ -1315,7 +1315,9 @@ namespace YtCore
             {
                 var f = o as Dictionary<string, object>;
                 if (f == null || S(f, "vcodec") == "none") continue;
-                int h = (int)N(f, "height");
+                // The shorter side, as yt-dlp counts it: a tall Shorts video (1080 x 1920) is 1080p.
+                int h = (int)N(f, "height"), w = (int)N(f, "width");
+                if (w > 0 && w < h) h = w;
                 if (h > look.MaxHeight) look.MaxHeight = h;
             }
             look.HasSubs = HasEnglish(d, "subtitles");
