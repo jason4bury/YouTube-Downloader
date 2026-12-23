@@ -349,11 +349,11 @@ $script:Dark = Test-DarkLook
 if ($env:YTD_LOOK -eq 'Dark') { $script:Dark = $true } elseif ($env:YTD_LOOK -eq 'Light') { $script:Dark = $false }   # only for tests and screenshots
 $script:Palette = if ($script:Dark) {
     @{ Page = '#0F0F0F'; Card = '#1F1F1F'; Line = '#3A3A3A'; Ink = '#F1F1F1'; Soft = '#AAAAAA'; Accent = '#E60000'; AccentInk = '#FFFFFF'
-       Field = '#121212'; Hover = '#272727'; Select = '#3A3A3A'; Good = '#3EC15A'; Warn = '#FFA64D'; Bad = '#FF6B63'; Band = '#3A3A3A'
+       Field = '#121212'; Hover = '#272727'; Select = '#3A3A3A'; Good = '#3EC15A'; Warn = '#FFA64D'; Bad = '#FF6B63'; Band = '#3A3A3A'; Track = '#5C2626'; TrackPaused = '#6E6E6E'
        Red = '#FF0000'; Bar = '#CC0000'; BarInk = '#FFFFFF'; Tile = '#272727'; TileInk = '#AAAAAA'; Chip = '#272727'; ChipOn = '#F1F1F1'; ChipOnInk = '#0F0F0F' }
 } else {
     @{ Page = '#F2F2F2'; Card = '#FFFFFF'; Line = '#E0E0E0'; Ink = '#0F0F0F'; Soft = '#606060'; Accent = '#CC0000'; AccentInk = '#FFFFFF'
-       Field = '#FFFFFF'; Hover = '#F2F2F2'; Select = '#E5E5E5'; Good = '#1E8E3E'; Warn = '#B45300'; Bad = '#CC0000'; Band = '#E5E5E5'
+       Field = '#FFFFFF'; Hover = '#F2F2F2'; Select = '#E5E5E5'; Good = '#1E8E3E'; Warn = '#B45300'; Bad = '#CC0000'; Band = '#E5E5E5'; Track = '#F6C4C4'; TrackPaused = '#9E9E9E'
        Red = '#FF0000'; Bar = '#FF0000'; BarInk = '#FFFFFF'; Tile = '#272727'; TileInk = '#AAAAAA'; Chip = '#F2F2F2'; ChipOn = '#0F0F0F'; ChipOnInk = '#FFFFFF' }
 }
 $script:BrushConv = New-Object Windows.Media.BrushConverter
@@ -483,7 +483,7 @@ $script:Styles = @'
       <Style.Resources><SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="Transparent"/></Style.Resources>
     </Style>
     <Style TargetType="ProgressBar">
-      <Setter Property="Foreground" Value="{Red}"/><Setter Property="Background" Value="{Band}"/><Setter Property="Height" Value="4"/>
+      <Setter Property="Foreground" Value="{Red}"/><Setter Property="Background" Value="{Track}"/><Setter Property="Height" Value="5"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ProgressBar">
         <Grid ClipToBounds="True">
           <Border x:Name="PART_Track" CornerRadius="2" Background="{TemplateBinding Background}"/>
@@ -3035,8 +3035,8 @@ STYLES
                       <DataTrigger Binding="{Binding IsDone}" Value="True"><Setter TargetName="Det" Property="Foreground" Value="{Good}"/><Setter TargetName="Bar" Property="Visibility" Value="Collapsed"/></DataTrigger>
                       <DataTrigger Binding="{Binding IsBad}" Value="True"><Setter TargetName="Det" Property="Foreground" Value="{Bad}"/><Setter TargetName="Bar" Property="Visibility" Value="Collapsed"/></DataTrigger>
                       <DataTrigger Binding="{Binding State}" Value="Cancelled"><Setter TargetName="Bar" Property="Visibility" Value="Collapsed"/></DataTrigger>
-                      <DataTrigger Binding="{Binding State}" Value="Waiting"><Setter TargetName="Bar" Property="Opacity" Value="0.35"/></DataTrigger>
-                      <DataTrigger Binding="{Binding State}" Value="Paused"><Setter TargetName="Bar" Property="Opacity" Value="0.45"/><Setter TargetName="Det" Property="Foreground" Value="{Warn}"/></DataTrigger>
+                      <DataTrigger Binding="{Binding State}" Value="Waiting"><Setter TargetName="Bar" Property="Value" Value="0"/></DataTrigger>
+                      <DataTrigger Binding="{Binding State}" Value="Paused"><Setter TargetName="Bar" Property="Foreground" Value="{TrackPaused}"/><Setter TargetName="Det" Property="Foreground" Value="{Warn}"/></DataTrigger>
                     </DataTemplate.Triggers>
                   </DataTemplate></ListBox.ItemTemplate>
                 </ListBox>
