@@ -1,0 +1,21 @@
+{
+  "AppName": "YouTube Downloader",
+  "EntryScript": "src\\YouTube-Downloader.ps1",
+  "Icon": "assets\\YouTube-Downloader.ico",
+  "Side": "Home",
+  "Description": "PowerShell/WPF tool for downloading YouTube videos, playlists and channels with yt-dlp",
+  "RequireAdmin": false,
+  "Release": {
+    "Files": {
+      "YouTube-Downloader.ps1": "src\\YouTube-Downloader.ps1",
+      "New-YouTubeDownloaderShortcut.ps1": "src\\New-YouTubeDownloaderShortcut.ps1",
+      "YouTube Downloader.cmd": "release\\YouTube Downloader.cmd",
+      "assets\\YouTube-Downloader.ico": "assets\\YouTube-Downloader.ico",
+      "assets\\YouTube-Downloader.png": "assets\\YouTube-Downloader.png",
+      "README.md": "README.md",
+      "CHANGELOG.md": "CHANGELOG.md",
+      "LICENSE": "LICENSE"
+    },
+    "Shortcut": "New-YouTubeDownloaderShortcut.ps1"
+  }
+}

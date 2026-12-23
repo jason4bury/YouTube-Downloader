@@ -1,0 +1,153 @@
+﻿<#
+    Engine tests for YouTube Downloader: no window, no internet, made-up data only.
+    Run:  powershell -NoProfile -ExecutionPolicy Bypass -File tools\Test-Engine.ps1
+#>
+$ErrorActionPreference = 'Stop'
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$src = Join-Path (Split-Path -Parent $here) 'src\YouTube-Downloader.ps1'
+$root = Join-Path ([IO.Path]::GetTempPath()) ('YtdEngine-' + [guid]::NewGuid().ToString('N').Substring(0, 6))
+New-Item -ItemType Directory -Path $root | Out-Null
+& (Join-Path $here 'New-TestData.ps1') -Root $root | Out-Null
+
+$env:YTD_DATA_DIR = Join-Path $root 'Data'
+$env:YTD_NO_SHOW = '1'
+$env:YTD_YTDLP = Join-Path $here 'Fake-YtDlp.ps1'
+$env:YTD_FAKE_DATA = $root
+$env:YTD_FFMPEG = ''
+$env:YTD_DENO = ''
+$env:USERPROFILE_TEST = $root
+
+$script:Fails = 0
+$script:Count = 0
+function Test-That([string]$Name, [bool]$Ok, [string]$Got = '') {
+    $script:Count++
+    if ($Ok) { Write-Output "  PASS: $Name" } else { $script:Fails++; Write-Output "  FAIL: $Name  (got: $Got)" }
+}
+
+Write-Output 'YouTube Downloader engine tests'
+. $src
+
+# --- Links ---
+$cases = [ordered]@{
+    'https://www.youtube.com/watch?v=Wk3BirdBox1'                    = 'https://www.youtube.com/watch?v=Wk3BirdBox1'
+    'www.youtube.com/watch?v=Wk3BirdBox1'                            = 'https://www.youtube.com/watch?v=Wk3BirdBox1'
+    'Wk3BirdBox1'                                                    = 'https://www.youtube.com/watch?v=Wk3BirdBox1'
+    'Look at this: https://youtu.be/Wk3BirdBox1 it''s good'          = 'https://youtu.be/Wk3BirdBox1'
+    'https://www.youtube.com/@LittleGarden'                          = 'https://www.youtube.com/@LittleGarden/videos'
+    'https://www.youtube.com/@LittleGarden/'                         = 'https://www.youtube.com/@LittleGarden/videos'
+    'https://www.youtube.com/@LittleGarden/videos'                   = 'https://www.youtube.com/@LittleGarden/videos'
+    '  '                                                             = ''
+}
+foreach ($k in $cases.Keys) { $g = Get-CleanUrl $k; Test-That "Clean link: '$k'" ($g -eq $cases[$k]) $g }
+Test-That 'Playlist id from a watch link' ((Get-ListId 'https://www.youtube.com/watch?v=Kt1Bread001&list=PLbread123') -eq 'PLbread123')
+Test-That 'Mix lists are not playlists' ((Get-ListId 'https://www.youtube.com/watch?v=Kt1Bread001&list=RDKt1Bread001') -eq '')
+Test-That 'Safe folder name' ((Get-SafeName 'Bread: "the" basics?/ ') -eq 'Bread_ _the_ basics__') (Get-SafeName 'Bread: "the" basics?/ ')
+Test-That 'Empty folder name' ((Get-SafeName '...') -eq 'Playlist')
+
+# --- Quoting for yt-dlp ---
+Test-That 'Quote plain' ([YtCore.Runner]::Quote('abc') -eq 'abc')
+Test-That 'Quote spaces' ([YtCore.Runner]::Quote('a b') -eq '"a b"')
+Test-That 'Quote trailing backslash' ([YtCore.Runner]::Quote('C:\My Folder\') -eq '"C:\My Folder\\"') ([YtCore.Runner]::Quote('C:\My Folder\'))
+Test-That 'Quote inner quote' ([YtCore.Runner]::Quote('say "hi"') -eq '"say \"hi\""') ([YtCore.Runner]::Quote('say "hi"'))
+Test-That 'Quote empty' ([YtCore.Runner]::Quote('') -eq '""')
+
+# --- What yt-dlp is told ---
+$item = New-Object YtCore.Item
+$item.Id = 'Wk3BirdBox1'; $item.Url = 'https://www.youtube.com/watch?v=Wk3BirdBox1'; $item.Title = 'Bird box'
+$script:Settings.Kind = 'Video'; $script:Settings.VideoQuality = '1080'; $script:Settings.Subtitles = 'True'; $script:Settings.KeepThumb = 'True'
+$script:Settings.SubsMode = 'Embed'; $script:Settings.AutoSubs = 'False'; $script:Settings.CookiesBrowser = ''
+$j = New-Job -Item $item
+$a = Get-JobArgs $j
+$line = $a -join ' '
+Test-That 'Video: 1080p sort' ($line -match '-S res:1080,ext:mp4:m4a') $line
+Test-That 'Video: merged to MP4' ($line -match '--merge-output-format mp4')
+Test-That 'Video: subtitles embedded' ($line -match '--write-subs' -and $line -match '--embed-subs' -and $line -notmatch '--write-auto-subs')
+Test-That 'Video: cover picture' ($line -match '--embed-thumbnail')
+Test-That 'Video: archive used' ($line -match '--download-archive')
+Test-That 'Video: one video only, link last' ($a[-2] -eq '--no-playlist' -and $a[-1] -eq $item.Url)
+Test-That 'No cookies by default' ($line -notmatch 'cookies')
+$script:Settings.SubsMode = 'File'; $script:Settings.AutoSubs = 'True'; $script:Settings.VideoQuality = 'Best'
+$line = (Get-JobArgs (New-Job -Item $item)) -join ' '
+Test-That 'Video: Best quality' ($line -match '-S res,ext:mp4:m4a') $line
+Test-That 'Video: subtitles as file, auto subs on' ($line -notmatch '--embed-subs' -and $line -match '--write-auto-subs')
+$script:Settings.Kind = 'Audio'; $script:Settings.AudioQuality = '192'; $script:Settings.KeepThumb = 'False'
+$line = (Get-JobArgs (New-Job -Item $item -Again)) -join ' '
+Test-That 'Audio: MP3 192K' ($line -match '-x --audio-format mp3 --audio-quality 192K') $line
+Test-That 'Audio: no subtitles or picture' ($line -notmatch 'subs' -and $line -notmatch 'thumbnail')
+Test-That 'Download again: overwrite, no archive' ($line -match '--force-overwrites' -and $line -notmatch '--download-archive')
+$script:Settings.CookiesBrowser = 'firefox'
+$line = (Get-JobArgs (New-Job -Item $item)) -join ' '
+Test-That 'Cookies from the chosen browser' ($line -match '--cookies-from-browser firefox') $line
+$script:Settings.CookiesBrowser = ''
+$item.Playlist = 'Simple bread at home'; $script:Settings.PlaylistFolder = 'True'
+Test-That 'Playlist subfolder' ((New-Job -Item $item).Folder -like '*\Simple bread at home')
+$script:Settings.PlaylistFolder = 'False'
+Test-That 'No playlist subfolder when off' ((New-Job -Item $item).Folder -notlike '*\Simple bread at home')
+
+# --- Reading yt-dlp's answers ---
+$fake = $env:YTD_YTDLP
+function Invoke-Fake([string[]]$A) { $ErrorActionPreference = 'Continue'; @(& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $fake @A 2>&1 | ForEach-Object { "$_" }) }
+$thumbs = Join-Path $root 'Thumbs'; New-Item -ItemType Directory -Path $thumbs -Force | Out-Null
+$look = [YtCore.Info]::Parse((Invoke-Fake @('-J', '--flat-playlist', 'https://www.youtube.com/watch?v=Wk3BirdBox1')), $thumbs)
+Test-That 'Video look-up' ($look.Kind -eq 'video' -and $look.Items.Count -eq 1 -and $look.MaxHeight -eq 2160 -and $look.Seconds -eq 754) "$($look.Kind) $($look.Items.Count) $($look.MaxHeight)"
+$look = [YtCore.Info]::Parse((Invoke-Fake @('-J', '--flat-playlist', 'https://www.youtube.com/playlist?list=PLbread')), $thumbs)
+Test-That 'Playlist look-up: 8 videos' ($look.Kind -eq 'playlist' -and $look.Items.Count -eq 8) "$($look.Kind) $($look.Items.Count)"
+Test-That 'Playlist: private one marked' (@($look.Items | Where-Object Unavailable).Count -eq 1)
+$look = [YtCore.Info]::Parse((Invoke-Fake @('-J', '--flat-playlist', 'https://www.youtube.com/@LittleGarden/videos')), $thumbs)
+Test-That 'Channel look-up: 3 videos' ($look.Items.Count -eq 3) "$($look.Items.Count)"
+$lines = Invoke-Fake @('-J', 'https://www.youtube.com/watch?v=Priv4teVid0&private=1')
+Test-That 'Private video in plain words' ([YtCore.Explain]::FromLines($lines) -like 'This video is private*') ([YtCore.Explain]::FromLines($lines))
+Test-That 'Nothing found message' ([YtCore.Explain]::FromLines(@('hello')) -like '*didn''t find anything*')
+$probs = [ordered]@{
+    'ERROR: [youtube] abcdefghijk: Sign in to confirm your age'              = 'age-restricted'
+    'ERROR: unable to download video data: HTTP Error 403: Forbidden'       = 'needs updating'
+    'ERROR: HTTP Error 429: Too Many Requests'                              = 'too many'
+    'ERROR: Postprocessing: ffmpeg not found. Please install'               = 'FFmpeg is needed'
+    'ERROR: [youtube] abcdefghijk: Video unavailable'                       = 'isn''t available'
+    'ERROR: [Errno 28] No space left on device'                             = 'drive is full'
+    'ERROR: Sign in to confirm you''re not a bot'                           = 'not a robot'
+}
+foreach ($k in $probs.Keys) { $g = [YtCore.Explain]::Problem($k); Test-That "Plain words: $($probs[$k])" ($g -like "*$($probs[$k])*") $g }
+
+# --- Progress lines ---
+$j = New-Object YtCore.Job; $j.Kind = 'Video'
+$j.Read('[download] Destination: C:\x\Bird.f137.mp4')
+$j.Read('YTDL|downloading|5000000|10000000|NA|1000000|5')
+Test-That 'Progress: half the picture' ([int]$j.Percent -eq 42 -and $j.State -eq 'Downloading') "$($j.Percent) $($j.State)"
+Test-That 'Progress: speed and time left' ($j.Detail -match '/s' -and $j.Detail -match 'MB of') $j.Detail
+$j.Read('[download] Destination: C:\x\Bird.f140.m4a')
+$j.Read('YTDL|finished|1000|1000|NA|NA|NA')
+Test-That 'Progress: sound done = 100' ([int]$j.Percent -eq 100) "$($j.Percent)"
+$j.Read('[Merger] Merging formats into "C:\x\Bird.mp4"')
+Test-That 'Merger gives the final file' ($j.File -eq 'C:\x\Bird.mp4' -and $j.State -eq 'Finishing') $j.File
+$j.Read('ERROR: unable to download video data: <urlopen error [Errno 11001] getaddrinfo failed>')
+Test-That 'Error kept in plain words' ($j.LastProblem -like 'The internet connection*') $j.LastProblem
+$a2 = New-Object YtCore.Job; $a2.Kind = 'Audio'
+$a2.Read('[ExtractAudio] Destination: C:\x\Bird.mp3')
+Test-That 'MP3 file noted' ($a2.File -eq 'C:\x\Bird.mp3')
+$a2.Read('[download] Wk3BirdBox1: Bird has already been recorded in the archive')
+Test-That 'Already downloaded noticed' $a2.AlreadyGot
+
+# --- Archive and versions ---
+$arc = Join-Path $root 'archive.txt'
+[YtCore.Archive]::Load($arc)
+Test-That 'Archive empty at first' (-not [YtCore.Archive]::Has('Wk3BirdBox1'))
+Set-Content -LiteralPath $arc -Value @('youtube Kt1Bread001', 'youtube Wk3BirdBox1')   # yt-dlp writes these lines
+[YtCore.Archive]::Load($arc)
+Test-That 'Archive read like yt-dlp writes it' ([YtCore.Archive]::Has('Wk3BirdBox1') -and [YtCore.Archive]::Count -eq 2)
+[YtCore.Archive]::Forget($arc, 'Wk3BirdBox1')
+Test-That 'Forget takes only that line out' ((@(Get-Content $arc) -join ';') -eq 'youtube Kt1Bread001') ((Get-Content $arc) -join ';')
+[YtCore.Archive]::Load($arc)
+Test-That 'Archive forgets' (-not [YtCore.Archive]::Has('Wk3BirdBox1'))
+Test-That 'Newer version seen' ([YtCore.Version]::Newer('2025.12.08', '2025.11.12'))
+Test-That 'Same version not newer' (-not [YtCore.Version]::Newer('2025.11.12', '2025.11.12'))
+Test-That 'Nightly build counts' ([YtCore.Version]::Newer('2025.11.12.1', '2025.11.12'))
+Test-That 'Unknown version never nags' (-not [YtCore.Version]::Newer('2025.12.08', ''))
+
+# --- Sizes and times ---
+Test-That 'Length h:mm:ss' ([YtCore.Format]::Length(3725) -eq '1:02:05') ([YtCore.Format]::Length(3725))
+Test-That 'Length m:ss' ([YtCore.Format]::Length(754) -eq '12:34') ([YtCore.Format]::Length(754))
+
+Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+Write-Output ("  DONE: {0} of {1} passed" -f ($script:Count - $script:Fails), $script:Count)
+if ($script:Fails) { exit 1 }
