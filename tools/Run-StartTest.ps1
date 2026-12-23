@@ -1,4 +1,4 @@
-<#
+﻿<#
     Starts YouTube Downloader with tools\Test-Start.ps1 on made-up videos and a stand-in yt-dlp
     (tools\Fake-YtDlp.ps1), once in the light look and once in the dark, and prints the TEST lines from its log.
     Nothing is downloaded from the internet and nothing of yours is touched: the data folder, the
@@ -40,7 +40,7 @@ foreach ($look in $Looks) {
     if ($Pictures) {
         $shots = Join-Path (Split-Path -Parent $here) 'docs\screenshots'
         $low = $look.ToLower()
-        foreach ($n in 'main', 'video', 'history', 'settings', 'help', 'about') {
+        foreach ($n in 'main', 'video', 'history', 'settings', 'settings-cookies', 'help', 'about') {
             $src = Join-Path $data "shot-$n.png"
             if (-not (Test-Path -LiteralPath $src)) { continue }
             $name = if ($n -eq 'main') { "main-window-$low.png" } else { "$n-$low.png" }

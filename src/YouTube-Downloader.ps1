@@ -90,6 +90,8 @@ foreach ($d in $script:DataDir, $script:ThumbDir, $script:JobDir) { if (-not (Te
 # The cookies.txt add-on the app recommends (free, open source: github.com/kairi003/Get-cookies.txt-LOCALLY).
 $script:CookiesAddonChrome = 'https://chrome.google.com/webstore/detail/get-cookiestxt-locally/cclelndahbckbenkjhflpdbgdldlbecc'
 $script:CookiesAddonFirefox = 'https://addons.mozilla.org/firefox/addon/get-cookies-txt-locally/'
+# A list YouTube only shows when you're signed in (your Watch later): the cookies test asks for it.
+$script:SignInCheckUrl = 'https://www.youtube.com/playlist?list=WL'
 $script:ReleaseApi = if ($env:YTD_RELEASES) { $env:YTD_RELEASES } else { 'https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest' }
 $script:YtdlpWebsite = 'https://github.com/yt-dlp/yt-dlp#readme'
 
@@ -786,6 +788,7 @@ The add-on to use is Get cookies.txt LOCALLY. It's free, open source, and makes 
 2. Sign in to youtube.com, ideally with a spare Google account rather than your main one.
 3. With youtube.com open, click the add-on and press Export. It saves a cookies.txt (Netscape format).
 4. Move the file somewhere private. In YouTube Downloader, open Settings, press Cookies file..., pick it, and press Save.
+5. Press Test cookies to check it works. It looks inside the file on this PC (are YouTube's sign-in cookies there, and in date?), then asks YouTube, through yt-dlp, for your Watch later list, which only shows when you're signed in. It says Signed in OK, Signed out (export a new one), or Couldn't check (no internet or a yt-dlp problem). Nothing from the file is shown or logged.
 Keep the file private: it's your YouTube sign-in. Never share it, email it or put it online. The app keeps only where the file is, in its settings on this PC; it never copies the file or writes what's in it to its log. If YouTube says the cookies have run out (it changes them now and then), export a new file and pick it again.
 
 SETTINGS
@@ -1631,6 +1634,71 @@ function Test-CookiesFile([string]$Path) {
     } catch { return "The cookies file couldn't be read: $($_.Exception.Message)" }
 }
 
+function Test-CookiesSignIn([string]$Path) {
+    <# Looks inside the cookies file, on this PC only: are YouTube's sign-in cookies there, and still in date?
+       Nothing from the file is kept, shown or logged. #>
+    $basic = Test-CookiesFile $Path
+    if ($basic) { return [pscustomobject]@{ Ok = $false; Text = $basic } }
+    $names = @('SID', 'HSID', 'SSID', 'APISID', 'SAPISID', '__Secure-1PSID', '__Secure-3PSID', '__Secure-1PAPISID', '__Secure-3PAPISID', 'LOGIN_INFO')
+    $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    $login = @(Get-Content -LiteralPath $Path -ErrorAction SilentlyContinue | ForEach-Object {
+        $p = $_ -split "`t"
+        if ($p.Count -ge 7 -and $p[0] -match '^(#HttpOnly_)?\.?(www\.)?youtube\.com$' -and $names -contains $p[5]) {
+            $exp = 0.0; [void][double]::TryParse($p[4], [ref]$exp); $exp
+        }
+    })
+    if (-not $login.Count) {
+        return [pscustomobject]@{ Ok = $false; Text = 'Signed out: this file has YouTube cookies but no sign-in (you weren''t signed in to YouTube when it was exported). Sign in on youtube.com, then export it again with Get cookies.txt LOCALLY.' }
+    }
+    if (-not @($login | Where-Object { $_ -eq 0 -or $_ -gt $now }).Count) {
+        return [pscustomobject]@{ Ok = $false; Text = 'Signed out: the sign-in in this file has expired. Export a new one with Get cookies.txt LOCALLY, then pick it again.' }
+    }
+    return [pscustomobject]@{ Ok = $true; Text = '' }
+}
+
+function Start-CookieTest([string]$Path) {
+    <# Asks YouTube, through yt-dlp, for your Watch later list: it's only there when you're signed in. #>
+    $a = @('--no-update', '--color', 'never', '--flat-playlist', '--playlist-items', '1', '-J', '--cookies', $Path, $script:SignInCheckUrl)
+    $script:CookieRun = [pscustomobject]@{ Runner = (Start-Ytdlp $a); Started = Get-Date }
+    Write-AppLog 'Cookies test started'
+}
+
+function Get-CookieTestResult {
+    <# What yt-dlp's answer means: Ok (signed in), Out (signed out) or Unknown (couldn't tell). #>
+    param([string[]]$Lines, [int]$ExitCode, [string]$StartError, [switch]$TimedOut)
+    if ($StartError) { return [pscustomobject]@{ State = 'Unknown'; Text = "Couldn't check: yt-dlp didn't start ($StartError)." } }
+    if ($TimedOut) { return [pscustomobject]@{ State = 'Unknown'; Text = 'Couldn''t check: YouTube took too long to answer. Check you''re online and try again.' } }
+    $all = (@($Lines) -join "`n").ToLowerInvariant()
+    if ($all.Contains('cookies are no longer valid')) { return [pscustomobject]@{ State = 'Out'; Text = 'Signed out: YouTube says the sign-in in this file has run out. Export a new one with Get cookies.txt LOCALLY, then pick it again.' } }
+    $json = @($Lines | Where-Object { $_ -and $_.TrimStart().StartsWith('{') }) | Select-Object -First 1
+    if ($ExitCode -eq 0 -and $json -match '"id":\s*"WL"') { return [pscustomobject]@{ State = 'Ok'; Text = 'Signed in OK: this cookies file works.' } }
+    if ($all -match 'playlist does not exist|sign in|log in|login|requires authentication|not signed in') {
+        return [pscustomobject]@{ State = 'Out'; Text = 'Signed out: YouTube didn''t accept this cookies file. Sign in on youtube.com, export a new one with Get cookies.txt LOCALLY, then pick it again.' }
+    }
+    if ($all -match 'getaddrinfo|timed out|unable to download webpage|urlopen error|connection|network') {
+        return [pscustomobject]@{ State = 'Unknown'; Text = 'Couldn''t check: YouTube couldn''t be reached. Check you''re online and try again.' }
+    }
+    return [pscustomobject]@{ State = 'Unknown'; Text = 'Couldn''t check: yt-dlp had a problem. Try Update yt-dlp now (below), then test again.' }
+}
+
+function Show-CookieResult([string]$State, [string]$Text) {
+    <# The test's answer in Settings, when it's still open. #>
+    $s = $script:SetUI
+    if (-not $s -or -not $script:SettingsWindow) { return }
+    $s.SetCookiesResult.Text = $Text
+    $s.SetCookiesResult.Foreground = Get-Brush $(switch ($State) { 'Ok' { 'Good' } 'Out' { 'Bad' } 'Unknown' { 'Warn' } default { 'Soft' } })
+    $s.SetCookiesResult.Visibility = if ($Text) { 'Visible' } else { 'Collapsed' }
+    $s.SetCookiesTest.IsEnabled = ($State -ne 'Busy') -and [bool]$s.SetCookies.Text
+}
+
+function Complete-CookieTest([switch]$TimedOut) {
+    $run = $script:CookieRun; $script:CookieRun = $null
+    if ($TimedOut) { $run.Runner.Kill() }
+    $r = Get-CookieTestResult -Lines @($run.Runner.Output()) -ExitCode $run.Runner.ExitCode -StartError $run.Runner.Error -TimedOut:$TimedOut
+    Write-AppLog "Cookies test: $($r.State)"
+    Show-CookieResult $r.State $r.Text
+}
+
 function Test-WingetTool([string]$Path) { return [bool]($Path -and $Path -like '*\Microsoft\WinGet\*') }
 
 function Find-Winget {
@@ -2456,6 +2524,10 @@ function Update-Work {
     if ($script:VersionRun -and $script:VersionRun.Done) { Complete-VersionRead }
     if ($script:UpdateFetch -and $script:UpdateFetch.Done) { $f = $script:UpdateFetch; $script:UpdateFetch = $null; Complete-UpdateCheck $f }
     if ($script:ToolRun -and $script:ToolRun.Runner.Done) { Complete-ToolTask }
+    if ($script:CookieRun) {
+        if ($script:CookieRun.Runner.Done) { Complete-CookieTest }
+        elseif (((Get-Date) - $script:CookieRun.Started).TotalSeconds -gt 60) { Complete-CookieTest -TimedOut }
+    }
 }
 #endregion VIEW
 
@@ -2520,8 +2592,10 @@ STYLES
           <TextBox x:Name="SetCookies" Height="34" IsReadOnly="True" ToolTip="A cookies.txt (Netscape format) you exported with Get cookies.txt LOCALLY"/>
           <WrapPanel Margin="0,6,0,0">
             <Button x:Name="SetCookiesPick" Content="Cookies file..." Style="{StaticResource Small}"/>
+            <Button x:Name="SetCookiesTest" Content="Test cookies" Style="{StaticResource Small}" ToolTip="Checks the file is still signed in to YouTube (looks inside it on this PC, then asks YouTube through yt-dlp)"/>
             <Button x:Name="SetCookiesClear" Content="Clear" Style="{StaticResource Small}" Margin="0" ToolTip="Stop using a cookies file"/>
           </WrapPanel>
+          <TextBlock x:Name="SetCookiesResult" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
           <TextBlock x:Name="SetCookiesNote" Foreground="{Soft}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
           <TextBlock Text="Make one with Get cookies.txt LOCALLY (free; it never sends anything online):" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,4"/>
           <WrapPanel>
@@ -2570,7 +2644,7 @@ STYLES
     $script:SettingsWindow = $w
     $f = @{}
     foreach ($n in 'SetFolder', 'SetFolderPick', 'SetFolderOpen', 'SetPattern', 'SetPatternClear', 'SetPatternDefault', 'SetPatternNote', 'SetPlaylistFolder', 'SetAtOnce',
-                   'SetSubsEmbed', 'SetSubsFile', 'SetAutoSubs', 'SetCookies', 'SetCookiesPick', 'SetCookiesClear', 'SetCookiesNote', 'SetCookiesChrome', 'SetCookiesFirefox', 'SetYtdlp', 'SetYtdlpUpdate', 'SetYtdlpInstall', 'SetYtdlpPick', 'SetYtdlpFind', 'SetYtdlpWeb',
+                   'SetSubsEmbed', 'SetSubsFile', 'SetAutoSubs', 'SetCookies', 'SetCookiesPick', 'SetCookiesTest', 'SetCookiesResult', 'SetCookiesClear', 'SetCookiesNote', 'SetCookiesChrome', 'SetCookiesFirefox', 'SetYtdlp', 'SetYtdlpUpdate', 'SetYtdlpInstall', 'SetYtdlpPick', 'SetYtdlpFind', 'SetYtdlpWeb',
                    'SetAutoUpdate', 'SetFfmpeg', 'SetFfmpegInstall', 'SetFfmpegPick', 'SetFfmpegFind', 'SetDeno', 'SetDenoInstall', 'SetSave', 'SetCancel', 'SetSaved') { $f[$n] = $w.FindName($n) }
     $script:SetUI = $f
     $s = $script:Settings
@@ -2585,6 +2659,8 @@ STYLES
     $noteCookies = {
         $file = $f.SetCookies.Text
         $f.SetCookiesClear.IsEnabled = [bool]$file
+        $f.SetCookiesTest.IsEnabled = [bool]$file -and -not $script:CookieRun
+        $f.SetCookiesResult.Visibility = 'Collapsed'
         $f.SetCookiesNote.Foreground = Get-Brush 'Soft'
         if ($file -and -not (Test-Path -LiteralPath $file -PathType Leaf)) {
             $f.SetCookiesNote.Foreground = Get-Brush 'Bad'
@@ -2609,6 +2685,16 @@ STYLES
         }
     } })
     $f.SetCookiesClear.Add_Click({ $f.SetCookies.Text = ''; & $noteCookies })
+    $f.SetCookiesTest.Add_Click({ Invoke-Safely {
+        $file = $f.SetCookies.Text
+        if (-not $file) { return }
+        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { Show-CookieResult 'Out' 'That cookies file isn''t there any more. Pick it again with Cookies file....'; return }
+        $local = Test-CookiesSignIn $file
+        if (-not $local.Ok) { Write-AppLog 'Cookies test: Out (file)'; Show-CookieResult 'Out' $local.Text; return }
+        if (-not $script:Ytdlp) { Show-CookieResult 'Unknown' 'The file looks right, but yt-dlp isn''t on this PC yet, so YouTube can''t be asked. Install it below, then test again.'; return }
+        Show-CookieResult 'Busy' 'Checking with YouTube... (a few seconds)'
+        Start-CookieTest $file
+    } })
     $notePattern = {
         $p = $f.SetPattern.Text
         $f.SetPatternClear.IsEnabled = [bool]$p

@@ -201,6 +201,38 @@ foreach ($l in $lines) { $j.Read($l) }
 Test-That 'Download with run-out cookies: plain words' ($j.LastProblem -like '*has run out*') $j.LastProblem
 Test-That 'Not a Netscape file (yt-dlp says): plain words' ([YtCore.Explain]::Problem('ERROR: ''C:\x\c.txt'' does not look like a Netscape format cookies file') -like '*Netscape format*')
 
+# --- Test cookies (made-up cookies only) ---
+$future = '1900000000'; $past = '1000000000'
+function New-TestCookies([string]$Name, [string[]]$Rows, [string]$Note = '') {
+    $p = Join-Path $ckDir $Name
+    Set-Content -LiteralPath $p -Encoding ASCII -Value (@('# Netscape HTTP Cookie File', "# made up for tests $Note") + $Rows)
+    return $p
+}
+$signedIn = New-TestCookies 'signed-in.txt' @(".youtube.com`tTRUE`t/`tTRUE`t$future`tPREF`tmade-up", "#HttpOnly_.youtube.com`tTRUE`t/`tTRUE`t$future`tLOGIN_INFO`tmade-up", ".youtube.com`tTRUE`t/`tTRUE`t$future`t__Secure-3PSID`tmade-up") 'SIGNEDIN'
+$signedOut = New-TestCookies 'signed-out.txt' @(".youtube.com`tTRUE`t/`tTRUE`t$future`tPREF`tmade-up", ".youtube.com`tTRUE`t/`tTRUE`t$future`tVISITOR_INFO1_LIVE`tmade-up")
+$oldIn = New-TestCookies 'old-sign-in.txt' @(".youtube.com`tTRUE`t/`tTRUE`t$future`tPREF`tmade-up", ".youtube.com`tTRUE`t/`tTRUE`t$past`tSID`tmade-up", "#HttpOnly_.youtube.com`tTRUE`t/`tTRUE`t$past`tLOGIN_INFO`tmade-up")
+$refused = New-TestCookies 'refused.txt' @(".youtube.com`tTRUE`t/`tTRUE`t$future`tSID`tmade-up")
+$offline = New-TestCookies 'offline.txt' @(".youtube.com`tTRUE`t/`tTRUE`t$future`tSID`tmade-up") 'OFFLINE'
+$ranOut = New-TestCookies 'ran-out.txt' @(".youtube.com`tTRUE`t/`tTRUE`t$future`tSID`tmade-up") 'EXPIRED'
+$r = Test-CookiesSignIn $signedIn; Test-That 'Look inside: sign-in cookies there and in date' $r.Ok $r.Text
+$r = Test-CookiesSignIn $signedOut; Test-That 'Look inside: no sign-in cookies = signed out' (-not $r.Ok -and $r.Text -like 'Signed out: this file has YouTube cookies but no sign-in*') $r.Text
+$r = Test-CookiesSignIn $oldIn; Test-That 'Look inside: sign-in out of date = expired' (-not $r.Ok -and $r.Text -like '*has expired*') $r.Text
+$r = Test-CookiesSignIn $notCk; Test-That 'Look inside: not a cookies file' (-not $r.Ok -and $r.Text -like '*Netscape format*') $r.Text
+function Test-AskYouTube([string]$Path) {
+    $l = @(Invoke-Fake @('--no-update', '--color', 'never', '--flat-playlist', '--playlist-items', '1', '-J', '--cookies', $Path, $script:SignInCheckUrl))
+    return Get-CookieTestResult -Lines $l -ExitCode $LASTEXITCODE -StartError ''
+}
+$r = Test-AskYouTube $signedIn; Test-That 'Ask YouTube: signed in OK' ($r.State -eq 'Ok' -and $r.Text -eq 'Signed in OK: this cookies file works.') "$($r.State) $($r.Text)"
+$r = Test-AskYouTube $refused; Test-That 'Ask YouTube: not accepted = signed out' ($r.State -eq 'Out' -and $r.Text -like '*Get cookies.txt LOCALLY*') "$($r.State) $($r.Text)"
+$r = Test-AskYouTube $ranOut; Test-That 'Ask YouTube: run out = signed out' ($r.State -eq 'Out' -and $r.Text -like '*has run out*') "$($r.State) $($r.Text)"
+$r = Test-AskYouTube $offline; Test-That 'Ask YouTube: no internet = couldn''t check' ($r.State -eq 'Unknown' -and $r.Text -like '*couldn''t be reached*') "$($r.State) $($r.Text)"
+$r = Get-CookieTestResult -Lines @() -ExitCode -1 -StartError '' -TimedOut; Test-That 'Ask YouTube: too slow = couldn''t check' ($r.State -eq 'Unknown' -and $r.Text -like '*too long*') $r.Text
+$r = Get-CookieTestResult -Lines @('ERROR: something odd') -ExitCode 1 -StartError ''; Test-That 'Ask YouTube: other trouble = couldn''t check' ($r.State -eq 'Unknown' -and $r.Text -like '*yt-dlp had a problem*') $r.Text
+$r = Get-CookieTestResult -Lines @() -ExitCode -1 -StartError 'file not found'; Test-That 'Ask YouTube: yt-dlp missing = couldn''t check' ($r.State -eq 'Unknown') $r.Text
+Test-That 'Sign-in check asks for Watch later' ($script:SignInCheckUrl -eq 'https://www.youtube.com/playlist?list=WL')
+$logText = Get-Content -LiteralPath (Join-Path $script:DataDir 'YouTube Downloader.log') -Raw -ErrorAction SilentlyContinue
+Test-That 'Nothing from a cookies file in the log' (-not $logText -or $logText -notmatch 'made-up|LOGIN_INFO|__Secure') ''
+
 # --- No browser sign-in left, and the add-on links ---
 $code = Get-Content -LiteralPath (Join-Path (Split-Path -Parent $here) 'src\YouTube-Downloader.ps1') -Raw
 Test-That 'No cookies-from-browser anywhere in the app' ($code -notmatch 'cookies-from-browser|CookiesBrowser|SetBrowser')

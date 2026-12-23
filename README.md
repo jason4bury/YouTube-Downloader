@@ -22,7 +22,7 @@ YouTube Downloader is a PowerShell/WPF tool for saving YouTube videos, whole pla
 - **History**: everything downloaded, newest first, with **Find**, **Play**, **Open folder**, **Download again** and **Remove from history**.
 - **Plain words when it goes wrong**: private, age-restricted, members-only, taken down, not in your country, no internet, YouTube asking for an update, and more, each with what to do about it.
 - **yt-dlp and FFmpeg looked after**: found by themselves (on the PATH, from winget, or wherever you point it), **Install with winget** when they're missing, and yt-dlp kept up to date (once a day, or **Update yt-dlp now**), because YouTube changes often and an old yt-dlp soon stops working.
-- **Sign in to YouTube with a cookies file** (off to start with), for age-restricted or members-only videos: a `cookies.txt` you export yourself with the free [Get cookies.txt LOCALLY](https://github.com/kairi003/Get-cookies.txt-LOCALLY) add-on. Settings has buttons that open it for Chrome or Edge, and for Firefox. The app keeps only where the file is, never the file.
+- **Sign in to YouTube with a cookies file** (off to start with), for age-restricted or members-only videos: a `cookies.txt` you export yourself with the free [Get cookies.txt LOCALLY](https://github.com/kairi003/Get-cookies.txt-LOCALLY) add-on. Settings has buttons that open it for Chrome or Edge, and for Firefox, and **Test cookies** checks the file still signs you in. The app keeps only where the file is, never the file.
 - Keys (**Enter**, **Ctrl+L**, **Ctrl+F**, **Space**, **Delete**), remembers the window's size and place; light and dark looks (or follow Windows), Help and an About box.
 
 ## 🖼️ Screenshots
@@ -78,6 +78,7 @@ Most videos don't need signing in. For age-restricted or members-only videos, or
 2. Sign in to youtube.com, ideally with a spare Google account rather than your main one.
 3. With youtube.com open, click the add-on and press **Export**. It saves a `cookies.txt` in Netscape format.
 4. Move the file somewhere private. In YouTube Downloader, open **Settings**, press **Cookies file...**, pick it, then **Save**.
+5. Press **Test cookies**. It looks inside the file on your PC (are YouTube's sign-in cookies there, and in date?), then asks YouTube, through yt-dlp, for your Watch later list, which only shows when you're signed in. You get **Signed in OK**, **Signed out** (export a new one) or **Couldn't check** (no internet or a yt-dlp problem). Nothing from the file is shown or logged.
 
 Keep the file private: it's your YouTube sign-in, so never share it, email it or put it online. This repo and its releases never contain a cookies file; everyone makes their own. When YouTube says the cookies have run out (it changes them now and then), export a new file and pick it again.
 

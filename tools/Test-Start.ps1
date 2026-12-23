@@ -256,7 +256,7 @@ $script:Window.Add_ContentRendered({
                             Test-Check 'Channel link: its videos listed' ($script:Look.Kind -eq 'playlist' -and $script:Look.Items.Count -eq 3) "$($script:Look.Items.Count)"
                             # Settings with a cookies file picked: shown, Clear works, the add-on buttons are there.
                             $ck = Join-Path (Split-Path -Parent $script:DataDir) 'made-up cookies.txt'
-                            Set-Content -LiteralPath $ck -Encoding ASCII -Value @('# Netscape HTTP Cookie File', ".youtube.com`tTRUE`t/`tTRUE`t1900000000`tPREF`tmade-up")
+                            Set-Content -LiteralPath $ck -Encoding ASCII -Value @('# Netscape HTTP Cookie File', '# made up: SIGNEDIN', ".youtube.com`tTRUE`t/`tTRUE`t1900000000`tPREF`tmade-up", "#HttpOnly_.youtube.com`tTRUE`t/`tTRUE`t1900000000`tLOGIN_INFO`tmade-up")
                             $script:Settings.CookiesFile = $ck
                             Test-Check 'Cookies file passed as --cookies' (((Get-CookieArgs) -join ' ') -eq "--cookies $ck") ((Get-CookieArgs) -join ' ')
                             $script:TestDialogCheck = {
@@ -266,6 +266,21 @@ $script:Window.Add_ContentRendered({
                                 Test-Check 'Settings: cookies file shown' ($s.SetCookies.Text -eq $ck -and $s.SetCookiesClear.IsEnabled) $s.SetCookies.Text
                                 Test-Check 'Settings: keep it private note' ($s.SetCookiesNote.Text -like 'Keep the file private*') $s.SetCookiesNote.Text
                                 Test-Check 'Settings: Get cookies.txt LOCALLY buttons' ($s.SetCookiesChrome.Content -eq 'For Chrome or Edge' -and $s.SetCookiesFirefox.Content -eq 'For Firefox' -and $s.SetCookiesChrome.IsEnabled) ''
+                                Invoke-Click $s.SetCookiesTest
+                                $until = (Get-Date).AddSeconds(20)
+                                while ($s.SetCookiesResult.Text -like 'Checking*' -and (Get-Date) -lt $until) { $w.Dispatcher.Invoke([Action]{}, [Windows.Threading.DispatcherPriority]::Background); Start-Sleep -Milliseconds 100 }
+                                Test-Check 'Settings: Test cookies says signed in' ($s.SetCookiesResult.Text -eq 'Signed in OK: this cookies file works.' -and $s.SetCookiesResult.Visibility -eq 'Visible' -and $s.SetCookiesTest.IsEnabled) $s.SetCookiesResult.Text
+                                $out = Join-Path (Split-Path -Parent $script:DataDir) 'made-up signed-out.txt'
+                                Set-Content -LiteralPath $out -Encoding ASCII -Value @('# Netscape HTTP Cookie File', ".youtube.com`tTRUE`t/`tTRUE`t1900000000`tPREF`tmade-up")
+                                $s.SetCookies.Text = $out
+                                Invoke-Click $s.SetCookiesTest
+                                Test-Check 'Settings: Test cookies says signed out' ($s.SetCookiesResult.Text -like 'Signed out:*') $s.SetCookiesResult.Text
+                                $s.SetCookies.Text = $ck
+                                Invoke-Click $s.SetCookiesTest
+                                $until = (Get-Date).AddSeconds(20)
+                                while ($s.SetCookiesResult.Text -like 'Checking*' -and (Get-Date) -lt $until) { $w.Dispatcher.Invoke([Action]{}, [Windows.Threading.DispatcherPriority]::Background); Start-Sleep -Milliseconds 100 }
+                                $s.SetCookies.Text = 'C:\Users\Sam\Documents\Private\cookies.txt'   # made-up path for the picture
+                                Save-TestShot 'shot-settings-cookies.png' $w
                                 Invoke-Click $s.SetCookiesClear
                                 Test-Check 'Settings: Clear empties the cookies file' (-not $s.SetCookies.Text -and -not $s.SetCookiesClear.IsEnabled) $s.SetCookies.Text
                                 $s.SetFolder.Text = Get-SaveFolder   # not the picture's made-up path

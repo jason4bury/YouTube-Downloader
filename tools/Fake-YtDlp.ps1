@@ -2,6 +2,7 @@
     A stand-in for yt-dlp, for tests only (not in the release). The app runs it when YTD_YTDLP points here.
     It reads made-up videos from YTD_FAKE_DATA\videos.json and answers like yt-dlp does:
       --cookies <file>               a file with EXPIRED in it fails like cookies that have run out
+      -J ...list=WL                  the cookies test: signed in with SIGNEDIN in the cookies file, OFFLINE = no internet
       --version                      2099.01.01
       -U                             "yt-dlp is up to date"
       -J ... <link>                  the look-up JSON (a video, a playlist, a channel's Videos tab)
@@ -42,6 +43,15 @@ if ($url -match 'private') {
 function Get-Video([string]$Id) { return $data.videos | Where-Object { $_.id -eq $Id } | Select-Object -First 1 }
 
 if ($a -contains '-J') {
+    # The cookies test asks for Watch later: there with SIGNEDIN in the made-up cookies file, OFFLINE fails like no internet.
+    if ($url -match 'list=WL') {
+        $ckText = if ($ck -and (Test-Path -LiteralPath $ck)) { Get-Content -LiteralPath $ck -Raw } else { '' }
+        if ($ckText -match 'OFFLINE') { [Console]::Error.WriteLine('ERROR: [youtube:tab] Unable to download webpage: <urlopen error [Errno 11001] getaddrinfo failed>'); exit 1 }
+        if ($ckText -match 'SIGNEDIN') { '{"_type": "playlist", "id": "WL", "title": "Watch later", "entries": []}'; exit 0 }
+        [Console]::Error.WriteLine('WARNING: [youtube:tab] YouTube said: The playlist does not exist.')
+        [Console]::Error.WriteLine('ERROR: [youtube:tab] WL: YouTube said: The playlist does not exist.')
+        exit 1
+    }
     $pl = if ($a -contains '--no-playlist' -and $url -match 'v=') { $null } else { $data.playlists | Where-Object { $url -like "*$($_.match)*" } | Select-Object -First 1 }
     if ($pl) {
         $entries = @($pl.ids | ForEach-Object {
