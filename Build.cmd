@@ -145,6 +145,13 @@ try {
     }
     Write-Host "Release folder: $outDir" -ForegroundColor Green
 
+    # --- 4b. Never ship a cookies file (a YouTube sign-in). Each user makes their own. ---
+    $cookieFiles = @(Get-ChildItem -LiteralPath $outDir -Recurse -File | Where-Object {
+        $_.Name -like '*cookie*' -or ($_.Length -lt 5MB -and ((Get-Content -LiteralPath $_.FullName -TotalCount 1 -ErrorAction SilentlyContinue) -match '^#\s*(Netscape\s+)?HTTP Cookie File'))
+    })
+    if ($cookieFiles.Count) { throw "A cookies file is in the release ($($cookieFiles[0].Name)). Take it out: cookies are a sign-in and must never be shared." }
+    Write-Host 'No cookies files in the release.' -ForegroundColor Green
+
     # --- 5. Zip (the folder itself is the zip's top level) ---
     $zipPath = Join-Path $buildsDir "$($appName -replace '\s+', '-')-v$version.zip"
     if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }

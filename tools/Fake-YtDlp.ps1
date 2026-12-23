@@ -1,6 +1,7 @@
 ﻿<#
     A stand-in for yt-dlp, for tests only (not in the release). The app runs it when YTD_YTDLP points here.
     It reads made-up videos from YTD_FAKE_DATA\videos.json and answers like yt-dlp does:
+      --cookies <file>               a file with EXPIRED in it fails like cookies that have run out
       --version                      2099.01.01
       -U                             "yt-dlp is up to date"
       -J ... <link>                  the look-up JSON (a video, a playlist, a channel's Videos tab)
@@ -25,6 +26,14 @@ if ($a -contains '--version') { '2099.01.01'; exit 0 }
 if ($a -contains '-U') { 'Latest version: 2099.01.01 from yt-dlp/yt-dlp'; 'yt-dlp is up to date (2099.01.01 from yt-dlp/yt-dlp)'; exit 0 }
 $url = $a[-1]
 
+# A cookies file with EXPIRED in it acts like cookies YouTube has stopped taking.
+$ck = Get-Opt '--cookies'
+if ($ck -and (Test-Path -LiteralPath $ck) -and (Get-Content -LiteralPath $ck -Raw) -match 'EXPIRED') {
+    [Console]::Error.WriteLine('WARNING: [youtube] The provided YouTube account cookies are no longer valid. They have likely been rotated in the browser as a security measure.')
+    [Console]::Error.WriteLine('ERROR: [youtube] Wk3BirdBox1: Sign in to confirm you''re not a bot.')
+    exit 1
+}
+
 if ($url -match 'private') {
     [Console]::Error.WriteLine('ERROR: [youtube] Priv4teVid0: Private video. Sign in if you''ve been granted access to this video')
     exit 1
@@ -43,7 +52,7 @@ if ($a -contains '-J') {
         ConvertTo-Json -InputObject $o -Depth 6 -Compress
         exit 0
     }
-    $m = [regex]::Match($url, '(?:v=|youtu\.be/)([A-Za-z0-9_-]{11})')
+    $m = [regex]::Match($url, '(?:v=|youtu\.be/|shorts/)([A-Za-z0-9_-]{11})')
     $v = if ($m.Success) { Get-Video $m.Groups[1].Value } else { $null }
     if (-not $v) { [Console]::Error.WriteLine("ERROR: [youtube] $($m.Groups[1].Value): Video unavailable. This video is not available"); exit 1 }
     $formats = @(144, 240, 360, 480, 720, 1080, 1440, 2160 | Where-Object { $_ -le $v.maxheight } | ForEach-Object { [ordered]@{ format_id = "$_"; vcodec = 'avc1'; height = $_ } }) + @([ordered]@{ format_id = '140'; vcodec = 'none'; acodec = 'mp4a' })
@@ -54,7 +63,7 @@ if ($a -contains '-J') {
 }
 
 # A download
-$m = [regex]::Match($url, '(?:v=|youtu\.be/)([A-Za-z0-9_-]{11})')
+$m = [regex]::Match($url, '(?:v=|youtu\.be/|shorts/)([A-Za-z0-9_-]{11})')
 $v = Get-Video $m.Groups[1].Value
 if (-not $v) { [Console]::Error.WriteLine("ERROR: [youtube] $($m.Groups[1].Value): Video unavailable"); exit 1 }
 "[youtube] Extracting URL: $url"

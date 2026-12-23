@@ -12,6 +12,10 @@ Data/
 config.local.json
 .env
 secrets*.json
+# YouTube sign-in cookies: everyone makes their own, never in the repo or a release
+*cookies*.txt
+cookies*
+*.cookies
 *.key
 *.pfx
 

@@ -12,7 +12,7 @@ Download YouTube videos, playlists and channels as MP4 or MP3, with a queue.
 
 YouTube Downloader is a PowerShell/WPF tool for saving YouTube videos, whole playlists and channels to your PC, as MP4 videos or MP3 sound files, so you can watch or listen without the internet, on any player or TV. It's a friendly window on [yt-dlp](https://github.com/yt-dlp/yt-dlp), the free, open-source downloader, which does the actual downloading, with [FFmpeg](https://ffmpeg.org/) putting the picture and sound together.
 
-- **Paste a link**: a video, a playlist, a channel, a Shorts or youtu.be link, or just a video's 11-letter id. **Paste**, **Clear** and **Look it up** (or press Enter) show the video's picture, channel, length, best quality and whether it has English subtitles.
+- **Paste a link**: a video, a playlist, a channel (or its Shorts tab), a Shorts, youtu.be, m.youtube.com or music.youtube.com link, or just a video's 11-letter id. **Paste**, **Clear** and **Look it up** (or press Enter) show the video's picture, channel, length, best quality and whether it has English subtitles.
 - **Playlists and channels**: every video in a tick list with its picture, length and GOT IT / IN QUEUE marks. **Select all**, **Unselect all**, and **Find** as you type (with **Clear**). A video link from inside a playlist offers **Show the whole playlist**. Private and removed videos are greyed out.
 - **MP4 or MP3**: video in the best quality there is, or up to 2160p (4K), 1440p, 1080p, 720p or 480p; sound as an MP3 at the best quality, 320k, 192k or 128k.
 - **English subtitles**: inside the video (players can turn them on and off) or as a `.srt` file beside it, with YouTube's automatic subtitles when there are no proper ones.
@@ -22,7 +22,7 @@ YouTube Downloader is a PowerShell/WPF tool for saving YouTube videos, whole pla
 - **History**: everything downloaded, newest first, with **Find**, **Play**, **Open folder**, **Download again** and **Remove from history**.
 - **Plain words when it goes wrong**: private, age-restricted, members-only, taken down, not in your country, no internet, YouTube asking for an update, and more, each with what to do about it.
 - **yt-dlp and FFmpeg looked after**: found by themselves (on the PATH, from winget, or wherever you point it), **Install with winget** when they're missing, and yt-dlp kept up to date (once a day, or **Update yt-dlp now**), because YouTube changes often and an old yt-dlp soon stops working.
-- **Sign in with my browser** (off to start with): for age-restricted or members-only videos, yt-dlp can use the YouTube sign-in from your own browser. Nothing is copied or kept by the app.
+- **Sign in to YouTube** (off to start with), for age-restricted or members-only videos: **Sign in with my browser**, or a **cookies file** (a `cookies.txt` you export yourself). If both are set, the cookies file is used. The app keeps only where the file is, never the file.
 - Keys (**Enter**, **Ctrl+L**, **Ctrl+F**, **Space**, **Delete**), remembers the window's size and place; light and dark looks (or follow Windows), Help and an About box.
 
 ## 🖼️ Screenshots
@@ -70,11 +70,22 @@ If a download fails, pick it and press **What happened** to see what yt-dlp said
 
 Please only download videos you have the right to keep: your own, ones the owner allows, or ones the law where you live lets you save for yourself. YouTube's terms of service don't allow downloading except where YouTube offers a download button or link.
 
+### Signing in with a cookies file
+
+Most videos don't need signing in. For age-restricted or members-only videos, or YouTube's "confirm you're not a bot" check, yt-dlp needs your YouTube sign-in. New versions of Chrome and Edge lock their cookies, so **Sign in with my browser** often only works with Firefox; a cookies file works with any browser.
+
+1. Add a cookies.txt add-on to your browser (search its add-on store for "cookies.txt" and pick one that exports **Netscape format** and doesn't send anything online).
+2. Sign in to youtube.com, ideally with a spare Google account rather than your main one, and open youtube.com.
+3. Use the add-on to export the cookies for youtube.com, and save the file somewhere private.
+4. In YouTube Downloader, open **Settings**, press **Cookies file...** and pick it, then **Save**.
+
+Keep the file private: it's your YouTube sign-in, so never share it, email it or put it online. This repo and its releases never contain a cookies file; everyone makes their own. When YouTube says the cookies have run out (it changes them now and then), export a new file and pick it again.
+
 ## ⚙️ Configuration
 
 **Where settings live:** everything YouTube Downloader stores is in `%APPDATA%\YouTube Downloader\`. It stays on your PC and is never inside the repo or the `Builds\` folder, so rebuilding or updating can't touch it.
 
-- `settings.json`: the download folder, name pattern, MP4/MP3, quality, subtitles, cover picture, downloads at once, the browser to sign in with, where yt-dlp and FFmpeg are, the yt-dlp update check, the look and the window.
+- `settings.json`: the download folder, name pattern, MP4/MP3, quality, subtitles, cover picture, downloads at once, the browser or cookies file to sign in with (only the file's path, never the file), where yt-dlp and FFmpeg are, the yt-dlp update check, the look and the window.
 - `queue.json`: downloads still waiting or paused when the app was closed.
 - `history.json`: what has been downloaded, for the History tab.
 - `archive.txt`: yt-dlp's list of video ids already downloaded, so nothing is downloaded twice by mistake.
@@ -82,7 +93,7 @@ Please only download videos you have the right to keep: your own, ones the owner
 - `Jobs\`: yt-dlp's notes while a download runs (tidied away after).
 - `YouTube Downloader.log`: what was downloaded and anything that went wrong.
 
-**What goes over the internet:** yt-dlp talks to YouTube for the video details and the videos. The app fetches the video pictures from YouTube, and checks yt-dlp's GitHub page once a day for a newer version (you can turn that off). With **Sign in with my browser** on, yt-dlp reads your YouTube sign-in from that browser and sends it only to YouTube. Nothing about you is sent anywhere else.
+**What goes over the internet:** yt-dlp talks to YouTube for the video details and the videos. The app fetches the video pictures from YouTube, and checks yt-dlp's GitHub page once a day for a newer version (you can turn that off). If you sign in (your browser or a cookies file), yt-dlp reads those YouTube cookies on this PC and sends them only to YouTube. Nothing about you is sent anywhere else.
 
 ## 📝 Changelog
 

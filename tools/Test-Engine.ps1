@@ -144,6 +144,79 @@ Test-That 'Same version not newer' (-not [YtCore.Version]::Newer('2025.11.12', '
 Test-That 'Nightly build counts' ([YtCore.Version]::Newer('2025.11.12.1', '2025.11.12'))
 Test-That 'Unknown version never nags' (-not [YtCore.Version]::Newer('2025.12.08', ''))
 
+# --- Other kinds of YouTube link ---
+$links = [ordered]@{
+    'https://www.youtube.com/shorts/Wk3BirdBox1'                 = 'https://www.youtube.com/shorts/Wk3BirdBox1'
+    'youtube.com/shorts/Wk3BirdBox1?feature=share'               = 'https://youtube.com/shorts/Wk3BirdBox1?feature=share'
+    'm.youtube.com/watch?v=Wk3BirdBox1'                          = 'https://m.youtube.com/watch?v=Wk3BirdBox1'
+    'https://music.youtube.com/watch?v=Wk3BirdBox1&feature=share' = 'https://music.youtube.com/watch?v=Wk3BirdBox1&feature=share'
+    'https://youtu.be/Wk3BirdBox1?si=AbC123'                     = 'https://youtu.be/Wk3BirdBox1?si=AbC123'
+    'https://m.youtube.com/@LittleGarden'                        = 'https://m.youtube.com/@LittleGarden/videos'
+}
+foreach ($k in $links.Keys) {
+    $g = Get-CleanUrl $k
+    Test-That "Link accepted: '$k'" ($g -eq $links[$k]) $g
+    $look = [YtCore.Info]::Parse((Invoke-Fake @('-J', '--flat-playlist', '--no-playlist', $g)), $thumbs)
+    $want = if ($k -like '*@LittleGarden*') { 3 } else { 1 }
+    Test-That "Looked up: '$k'" ($look.Items.Count -eq $want -and -not $look.Error) "$($look.Kind) $($look.Items.Count) $($look.Error)"
+}
+$item.Url = 'https://www.youtube.com/shorts/Wk3BirdBox1'; $item.Playlist = ''
+$script:Settings.Kind = 'Video'; $script:Settings.VideoQuality = '1080'
+$dlDir = Join-Path $root 'ShortsDl'; New-Item -ItemType Directory -Path $dlDir | Out-Null
+$j = New-Job -Item $item; $j.Folder = $dlDir; $j.PrintFile = Join-Path $dlDir 'done.txt'
+$null = Invoke-Fake (Get-JobArgs $j)
+Test-That 'A Shorts link downloads' (@(Get-ChildItem $dlDir -Filter *.mp4).Count -eq 1) ((Get-ChildItem $dlDir | ForEach-Object Name) -join ';')
+$item.Url = 'https://www.youtube.com/watch?v=Wk3BirdBox1'
+
+# --- Signing in with a cookies file (made-up cookies only) ---
+$ckDir = Join-Path $root 'Private'; New-Item -ItemType Directory -Path $ckDir | Out-Null
+$good = Join-Path $ckDir 'my cookies.txt'
+Set-Content -LiteralPath $good -Encoding ASCII -Value @(
+    '# Netscape HTTP Cookie File', '# made up for tests', '',
+    ".youtube.com`tTRUE`t/`tTRUE`t1900000000`tPREF`tmade-up-value",
+    "#HttpOnly_.youtube.com`tTRUE`t/`tTRUE`t1900000000`tLOGIN_INFO`tnot-a-real-sign-in")
+$noYt = Join-Path $ckDir 'other.txt'
+Set-Content -LiteralPath $noYt -Encoding ASCII -Value @('# Netscape HTTP Cookie File', ".example.com`tTRUE`t/`tFALSE`t1900000000`tid`tmade-up")
+$notCk = Join-Path $ckDir 'notes.txt'
+Set-Content -LiteralPath $notCk -Value 'Just some notes, not cookies.'
+Test-That 'Good cookies.txt passes the check' ((Test-CookiesFile $good) -eq '') (Test-CookiesFile $good)
+Test-That 'Cookies with no YouTube ones: said so' ((Test-CookiesFile $noYt) -like '*no YouTube cookies*') (Test-CookiesFile $noYt)
+Test-That 'Not a cookies file: said so' ((Test-CookiesFile $notCk) -like '*Netscape format*') (Test-CookiesFile $notCk)
+$script:Settings.CookiesBrowser = ''; $script:Settings.CookiesFile = $good
+$a = Get-JobArgs (New-Job -Item $item)
+$k = [Array]::IndexOf($a, '--cookies')
+Test-That 'Cookies file passed as --cookies <path>' ($k -ge 0 -and $a[$k + 1] -eq $good) ($a -join ' ')
+$script:Settings.CookiesBrowser = 'firefox'
+$line = (Get-JobArgs (New-Job -Item $item)) -join ' '
+Test-That 'Both set: the file wins, browser left out' ($line -match '--cookies ' -and $line -notmatch 'cookies-from-browser') $line
+Test-That 'Cookie file there: no problem' ((Get-CookieProblem) -eq '')
+$script:Settings.CookiesFile = Join-Path $ckDir 'gone.txt'
+Test-That 'Cookie file gone: plain words' ((Get-CookieProblem) -like '*isn''t there any more*') (Get-CookieProblem)
+$script:Settings.CookiesFile = ''; $script:Settings.CookiesBrowser = ''
+Test-That 'Off: no cookies at all' (@(Get-CookieArgs).Count -eq 0)
+$expired = Join-Path $ckDir 'expired.txt'
+Set-Content -LiteralPath $expired -Encoding ASCII -Value @('# Netscape HTTP Cookie File', '# EXPIRED (made up)', ".youtube.com`tTRUE`t/`tTRUE`t1900000000`tPREF`tmade-up")
+$lines = Invoke-Fake @('-J', '--cookies', $expired, 'https://www.youtube.com/watch?v=Wk3BirdBox1')
+Test-That 'Look-up with run-out cookies: plain words' ([YtCore.Explain]::FromLines($lines) -like '*has run out*') ([YtCore.Explain]::FromLines($lines))
+$j = New-Object YtCore.Job
+foreach ($l in $lines) { $j.Read($l) }
+Test-That 'Download with run-out cookies: plain words' ($j.LastProblem -like '*has run out*') $j.LastProblem
+Test-That 'Not a Netscape file (yt-dlp says): plain words' ([YtCore.Explain]::Problem('ERROR: ''C:\x\c.txt'' does not look like a Netscape format cookies file') -like '*Netscape format*')
+
+# --- No cookies file ever goes in the repo or a release ---
+$src = Split-Path -Parent $here
+$ignored = @(git -C $src check-ignore 'cookies.txt' 'my-cookies.txt' 'youtube.cookies' 2>$null)
+Test-That '.gitignore keeps cookies files out' ($ignored.Count -eq 3) ($ignored -join ';')
+$tracked = @(git -C $src ls-files 2>$null | Where-Object { $_ -match 'cookie' -and $_ -notmatch '^tools/' })
+Test-That 'No cookies file tracked by git' ($tracked.Count -eq 0) ($tracked -join ';')
+$zip = Get-ChildItem (Join-Path (Split-Path -Parent $src) 'Builds') -Filter '*.zip' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+if ($zip) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $z = [IO.Compression.ZipFile]::OpenRead($zip.FullName)
+    try { $bad = @($z.Entries | Where-Object { $_.Name -match 'cookie' }) } finally { $z.Dispose() }
+    Test-That "No cookies file in $($zip.Name)" ($bad.Count -eq 0) (($bad | ForEach-Object FullName) -join ';')
+}
+
 # --- Sizes and times ---
 Test-That 'Length h:mm:ss' ([YtCore.Format]::Length(3725) -eq '1:02:05') ([YtCore.Format]::Length(3725))
 Test-That 'Length m:ss' ([YtCore.Format]::Length(754) -eq '12:34') ([YtCore.Format]::Length(754))
