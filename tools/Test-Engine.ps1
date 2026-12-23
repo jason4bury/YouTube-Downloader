@@ -55,7 +55,7 @@ Test-That 'Quote empty' ([YtCore.Runner]::Quote('') -eq '""')
 $item = New-Object YtCore.Item
 $item.Id = 'Wk3BirdBox1'; $item.Url = 'https://www.youtube.com/watch?v=Wk3BirdBox1'; $item.Title = 'Bird box'
 $script:Settings.Kind = 'Video'; $script:Settings.VideoQuality = '1080'; $script:Settings.Subtitles = 'True'; $script:Settings.KeepThumb = 'True'
-$script:Settings.SubsMode = 'Embed'; $script:Settings.AutoSubs = 'False'; $script:Settings.CookiesBrowser = ''
+$script:Settings.SubsMode = 'Embed'; $script:Settings.AutoSubs = 'False'; $script:Settings.CookiesFile = ''
 $j = New-Job -Item $item
 $a = Get-JobArgs $j
 $line = $a -join ' '
@@ -75,10 +75,10 @@ $line = (Get-JobArgs (New-Job -Item $item -Again)) -join ' '
 Test-That 'Audio: MP3 192K' ($line -match '-x --audio-format mp3 --audio-quality 192K') $line
 Test-That 'Audio: no subtitles or picture' ($line -notmatch 'subs' -and $line -notmatch 'thumbnail')
 Test-That 'Download again: overwrite, no archive' ($line -match '--force-overwrites' -and $line -notmatch '--download-archive')
-$script:Settings.CookiesBrowser = 'firefox'
+$script:Settings['CookiesBrowser'] = 'firefox'   # an old setting from before: must be ignored
 $line = (Get-JobArgs (New-Job -Item $item)) -join ' '
-Test-That 'Cookies from the chosen browser' ($line -match '--cookies-from-browser firefox') $line
-$script:Settings.CookiesBrowser = ''
+Test-That 'Old browser setting ignored: no browser sign-in' ($line -notmatch 'cookies') $line
+$script:Settings.Remove('CookiesBrowser')
 $item.Playlist = 'Simple bread at home'; $script:Settings.PlaylistFolder = 'True'
 Test-That 'Playlist subfolder' ((New-Job -Item $item).Folder -like '*\Simple bread at home')
 $script:Settings.PlaylistFolder = 'False'
@@ -182,17 +182,15 @@ Set-Content -LiteralPath $notCk -Value 'Just some notes, not cookies.'
 Test-That 'Good cookies.txt passes the check' ((Test-CookiesFile $good) -eq '') (Test-CookiesFile $good)
 Test-That 'Cookies with no YouTube ones: said so' ((Test-CookiesFile $noYt) -like '*no YouTube cookies*') (Test-CookiesFile $noYt)
 Test-That 'Not a cookies file: said so' ((Test-CookiesFile $notCk) -like '*Netscape format*') (Test-CookiesFile $notCk)
-$script:Settings.CookiesBrowser = ''; $script:Settings.CookiesFile = $good
+$script:Settings.CookiesFile = $good
 $a = Get-JobArgs (New-Job -Item $item)
 $k = [Array]::IndexOf($a, '--cookies')
 Test-That 'Cookies file passed as --cookies <path>' ($k -ge 0 -and $a[$k + 1] -eq $good) ($a -join ' ')
-$script:Settings.CookiesBrowser = 'firefox'
-$line = (Get-JobArgs (New-Job -Item $item)) -join ' '
-Test-That 'Both set: the file wins, browser left out' ($line -match '--cookies ' -and $line -notmatch 'cookies-from-browser') $line
+Test-That 'Only --cookies, never the browser' ((Get-JobArgs (New-Job -Item $item)) -notcontains '--cookies-from-browser')
 Test-That 'Cookie file there: no problem' ((Get-CookieProblem) -eq '')
 $script:Settings.CookiesFile = Join-Path $ckDir 'gone.txt'
 Test-That 'Cookie file gone: plain words' ((Get-CookieProblem) -like '*isn''t there any more*') (Get-CookieProblem)
-$script:Settings.CookiesFile = ''; $script:Settings.CookiesBrowser = ''
+$script:Settings.CookiesFile = ''
 Test-That 'Off: no cookies at all' (@(Get-CookieArgs).Count -eq 0)
 $expired = Join-Path $ckDir 'expired.txt'
 Set-Content -LiteralPath $expired -Encoding ASCII -Value @('# Netscape HTTP Cookie File', '# EXPIRED (made up)', ".youtube.com`tTRUE`t/`tTRUE`t1900000000`tPREF`tmade-up")
@@ -202,6 +200,16 @@ $j = New-Object YtCore.Job
 foreach ($l in $lines) { $j.Read($l) }
 Test-That 'Download with run-out cookies: plain words' ($j.LastProblem -like '*has run out*') $j.LastProblem
 Test-That 'Not a Netscape file (yt-dlp says): plain words' ([YtCore.Explain]::Problem('ERROR: ''C:\x\c.txt'' does not look like a Netscape format cookies file') -like '*Netscape format*')
+
+# --- No browser sign-in left, and the add-on links ---
+$code = Get-Content -LiteralPath (Join-Path (Split-Path -Parent $here) 'src\YouTube-Downloader.ps1') -Raw
+Test-That 'No cookies-from-browser anywhere in the app' ($code -notmatch 'cookies-from-browser|CookiesBrowser|SetBrowser')
+Test-That 'Get cookies.txt LOCALLY: store links' ($script:CookiesAddonChrome -like 'https://chrome.google.com/webstore/detail/get-cookiestxt-locally/*' -and $script:CookiesAddonFirefox -eq 'https://addons.mozilla.org/firefox/addon/get-cookies-txt-locally/')
+$keep = Get-Content -LiteralPath $script:SettingsPath -Raw -ErrorAction SilentlyContinue
+'{ "CookiesBrowser": "chrome", "CookiesFile": "", "Kind": "Audio" }' | Set-Content -LiteralPath $script:SettingsPath -Encoding UTF8
+$old = Get-AppSetting
+Test-That 'Settings file from before: browser key dropped, rest kept' (-not $old.Contains('CookiesBrowser') -and $old.Kind -eq 'Audio') (($old.Keys) -join ',')
+if ($keep) { Set-Content -LiteralPath $script:SettingsPath -Value $keep -Encoding UTF8 } else { Remove-Item -LiteralPath $script:SettingsPath -ErrorAction SilentlyContinue }
 
 # --- No cookies file ever goes in the repo or a release ---
 $src = Split-Path -Parent $here

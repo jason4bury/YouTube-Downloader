@@ -22,7 +22,7 @@ YouTube Downloader is a PowerShell/WPF tool for saving YouTube videos, whole pla
 - **History**: everything downloaded, newest first, with **Find**, **Play**, **Open folder**, **Download again** and **Remove from history**.
 - **Plain words when it goes wrong**: private, age-restricted, members-only, taken down, not in your country, no internet, YouTube asking for an update, and more, each with what to do about it.
 - **yt-dlp and FFmpeg looked after**: found by themselves (on the PATH, from winget, or wherever you point it), **Install with winget** when they're missing, and yt-dlp kept up to date (once a day, or **Update yt-dlp now**), because YouTube changes often and an old yt-dlp soon stops working.
-- **Sign in to YouTube** (off to start with), for age-restricted or members-only videos: **Sign in with my browser**, or a **cookies file** (a `cookies.txt` you export yourself). If both are set, the cookies file is used. The app keeps only where the file is, never the file.
+- **Sign in to YouTube with a cookies file** (off to start with), for age-restricted or members-only videos: a `cookies.txt` you export yourself with the free [Get cookies.txt LOCALLY](https://github.com/kairi003/Get-cookies.txt-LOCALLY) add-on. Settings has buttons that open it for Chrome or Edge, and for Firefox. The app keeps only where the file is, never the file.
 - Keys (**Enter**, **Ctrl+L**, **Ctrl+F**, **Space**, **Delete**), remembers the window's size and place; light and dark looks (or follow Windows), Help and an About box.
 
 ## 🖼️ Screenshots
@@ -72,12 +72,12 @@ Please only download videos you have the right to keep: your own, ones the owner
 
 ### Signing in with a cookies file
 
-Most videos don't need signing in. For age-restricted or members-only videos, or YouTube's "confirm you're not a bot" check, yt-dlp needs your YouTube sign-in. New versions of Chrome and Edge lock their cookies, so **Sign in with my browser** often only works with Firefox; a cookies file works with any browser.
+Most videos don't need signing in. For age-restricted or members-only videos, or YouTube's "confirm you're not a bot" check, yt-dlp needs your YouTube sign-in, and the app gives it a cookies file you make yourself. The add-on to use is **Get cookies.txt LOCALLY**: it's free and open source, and it makes the file on your PC without sending anything anywhere.
 
-1. Add a cookies.txt add-on to your browser (search its add-on store for "cookies.txt" and pick one that exports **Netscape format** and doesn't send anything online).
-2. Sign in to youtube.com, ideally with a spare Google account rather than your main one, and open youtube.com.
-3. Use the add-on to export the cookies for youtube.com, and save the file somewhere private.
-4. In YouTube Downloader, open **Settings**, press **Cookies file...** and pick it, then **Save**.
+1. Install Get cookies.txt LOCALLY: [Chrome Web Store](https://chrome.google.com/webstore/detail/get-cookiestxt-locally/cclelndahbckbenkjhflpdbgdldlbecc) (Chrome and Edge) or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/get-cookies-txt-locally/). The **For Chrome or Edge** and **For Firefox** buttons in Settings open these pages.
+2. Sign in to youtube.com, ideally with a spare Google account rather than your main one.
+3. With youtube.com open, click the add-on and press **Export**. It saves a `cookies.txt` in Netscape format.
+4. Move the file somewhere private. In YouTube Downloader, open **Settings**, press **Cookies file...**, pick it, then **Save**.
 
 Keep the file private: it's your YouTube sign-in, so never share it, email it or put it online. This repo and its releases never contain a cookies file; everyone makes their own. When YouTube says the cookies have run out (it changes them now and then), export a new file and pick it again.
 
@@ -85,7 +85,7 @@ Keep the file private: it's your YouTube sign-in, so never share it, email it or
 
 **Where settings live:** everything YouTube Downloader stores is in `%APPDATA%\YouTube Downloader\`. It stays on your PC and is never inside the repo or the `Builds\` folder, so rebuilding or updating can't touch it.
 
-- `settings.json`: the download folder, name pattern, MP4/MP3, quality, subtitles, cover picture, downloads at once, the browser or cookies file to sign in with (only the file's path, never the file), where yt-dlp and FFmpeg are, the yt-dlp update check, the look and the window.
+- `settings.json`: the download folder, name pattern, MP4/MP3, quality, subtitles, cover picture, downloads at once, the cookies file to sign in with (only the file's path, never the file), where yt-dlp and FFmpeg are, the yt-dlp update check, the look and the window.
 - `queue.json`: downloads still waiting or paused when the app was closed.
 - `history.json`: what has been downloaded, for the History tab.
 - `archive.txt`: yt-dlp's list of video ids already downloaded, so nothing is downloaded twice by mistake.
@@ -93,7 +93,7 @@ Keep the file private: it's your YouTube sign-in, so never share it, email it or
 - `Jobs\`: yt-dlp's notes while a download runs (tidied away after).
 - `YouTube Downloader.log`: what was downloaded and anything that went wrong.
 
-**What goes over the internet:** yt-dlp talks to YouTube for the video details and the videos. The app fetches the video pictures from YouTube, and checks yt-dlp's GitHub page once a day for a newer version (you can turn that off). If you sign in (your browser or a cookies file), yt-dlp reads those YouTube cookies on this PC and sends them only to YouTube. Nothing about you is sent anywhere else.
+**What goes over the internet:** yt-dlp talks to YouTube for the video details and the videos. The app fetches the video pictures from YouTube, and checks yt-dlp's GitHub page once a day for a newer version (you can turn that off). Get cookies.txt LOCALLY is a separate add-on by its own author; the app only opens its store pages when you press those buttons. If you pick a cookies file, yt-dlp reads it on this PC and sends those YouTube cookies only to YouTube. Nothing about you is sent anywhere else.
 
 ## 📝 Changelog
 

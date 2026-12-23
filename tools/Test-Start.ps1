@@ -254,23 +254,24 @@ $script:Window.Add_ContentRendered({
                         }
                         20 {
                             Test-Check 'Channel link: its videos listed' ($script:Look.Kind -eq 'playlist' -and $script:Look.Items.Count -eq 3) "$($script:Look.Items.Count)"
-                            # Settings with both sign-ins set: the cookies file wins and the note says so.
+                            # Settings with a cookies file picked: shown, Clear works, the add-on buttons are there.
                             $ck = Join-Path (Split-Path -Parent $script:DataDir) 'made-up cookies.txt'
                             Set-Content -LiteralPath $ck -Encoding ASCII -Value @('# Netscape HTTP Cookie File', ".youtube.com`tTRUE`t/`tTRUE`t1900000000`tPREF`tmade-up")
-                            $script:Settings.CookiesFile = $ck; $script:Settings.CookiesBrowser = 'firefox'
-                            Test-Check 'Both sign-ins set: file passed, browser not' (((Get-CookieArgs) -join ' ') -eq "--cookies $ck") ((Get-CookieArgs) -join ' ')
+                            $script:Settings.CookiesFile = $ck
+                            Test-Check 'Cookies file passed as --cookies' (((Get-CookieArgs) -join ' ') -eq "--cookies $ck") ((Get-CookieArgs) -join ' ')
                             $script:TestDialogCheck = {
                                 param($w)
                                 $s = $script:SetUI
+                                Test-Check 'Settings: no browser sign-in left' ($null -eq $w.FindName('SetBrowser')) ''
                                 Test-Check 'Settings: cookies file shown' ($s.SetCookies.Text -eq $ck -and $s.SetCookiesClear.IsEnabled) $s.SetCookies.Text
-                                Test-Check 'Settings: both set, file used (note)' ($s.SetCookiesNote.Text -like 'Both are set*') $s.SetCookiesNote.Text
+                                Test-Check 'Settings: keep it private note' ($s.SetCookiesNote.Text -like 'Keep the file private*') $s.SetCookiesNote.Text
+                                Test-Check 'Settings: Get cookies.txt LOCALLY buttons' ($s.SetCookiesChrome.Content -eq 'For Chrome or Edge' -and $s.SetCookiesFirefox.Content -eq 'For Firefox' -and $s.SetCookiesChrome.IsEnabled) ''
                                 Invoke-Click $s.SetCookiesClear
-                                $s.SetBrowser.SelectedIndex = 0
-                                Test-Check 'Settings: Clear empties the cookies file' (-not $s.SetCookies.Text -and -not $s.SetCookiesClear.IsEnabled -and $s.SetCookiesNote.Text -like 'Keep a cookies file private*') $s.SetCookiesNote.Text
+                                Test-Check 'Settings: Clear empties the cookies file' (-not $s.SetCookies.Text -and -not $s.SetCookiesClear.IsEnabled) $s.SetCookies.Text
                                 $s.SetFolder.Text = Get-SaveFolder   # not the picture's made-up path
                                 Invoke-Click $s.SetSave
                                 if ($script:TestShowPath) { $s.SetFolder.Text = $script:TestShowPath }
-                                Test-Check 'Settings: saved with no sign-in' (-not $script:Settings.CookiesFile -and -not $script:Settings.CookiesBrowser -and $s.SetCancel.Content -eq 'Close') "$($script:Settings.CookiesFile)|$($script:Settings.CookiesBrowser)"
+                                Test-Check 'Settings: saved with no sign-in' (-not $script:Settings.CookiesFile -and $s.SetCancel.Content -eq 'Close') "$($script:Settings.CookiesFile)"
                             }
                             Show-TestDialog { Show-Settings } 'shot-settings.png'
                         }

@@ -87,6 +87,9 @@ $script:ArchivePath  = Join-Path $script:DataDir 'archive.txt'     # yt-dlp's do
 $script:ThumbDir     = Join-Path $script:DataDir 'Pictures'        # video pictures, kept 60 days
 $script:JobDir       = Join-Path $script:DataDir 'Jobs'            # where each download says which file it made
 foreach ($d in $script:DataDir, $script:ThumbDir, $script:JobDir) { if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null } }
+# The cookies.txt add-on the app recommends (free, open source: github.com/kairi003/Get-cookies.txt-LOCALLY).
+$script:CookiesAddonChrome = 'https://chrome.google.com/webstore/detail/get-cookiestxt-locally/cclelndahbckbenkjhflpdbgdldlbecc'
+$script:CookiesAddonFirefox = 'https://addons.mozilla.org/firefox/addon/get-cookies-txt-locally/'
 $script:ReleaseApi = if ($env:YTD_RELEASES) { $env:YTD_RELEASES } else { 'https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest' }
 $script:YtdlpWebsite = 'https://github.com/yt-dlp/yt-dlp#readme'
 
@@ -289,8 +292,7 @@ function Get-AppSetting {
         AutoSubs = 'True'           # YouTube's automatic subtitles when there are no proper ones
         KeepThumb = 'False'         # the video's picture as the file's cover
         AtOnce = '1'                # downloads at the same time
-        CookiesBrowser = ''         # sign in with this browser's cookies (blank = don't)
-        CookiesFile = ''            # or with this cookies.txt (Netscape format); wins over the browser. Only the path is kept.
+        CookiesFile = ''            # sign in with this cookies.txt (Netscape format; blank = don't). Only the path is kept.
         YtdlpPath = ''              # where yt-dlp is, when it isn't found by itself
         FfmpegPath = ''             # where ffmpeg is, when it isn't found by itself
         AutoUpdate = 'True'         # update yt-dlp by itself when a newer one is out
@@ -778,14 +780,16 @@ The app explains in plain words when a video can't be downloaded: it's private, 
 If downloads that used to work start failing, press Update yt-dlp now in Settings.
 
 SIGNING IN
-Most videos don't need it. Age-restricted and members-only videos, and YouTube's "confirm you're not a bot" check, do. Settings, Sign in to YouTube, has two ways; both are off to start with:
-- Sign in with my browser: yt-dlp reads your YouTube sign-in from that browser. Firefox works well. New Chrome and Edge lock their cookies, so it often fails with them (close the browser first, or use a cookies file).
-- A cookies file: a cookies.txt (Netscape format) exported from your browser. This is often more reliable. If both are set, the cookies file is used.
-To make a cookies.txt: in your browser, add a cookies.txt add-on (search the browser's add-on store for "cookies.txt"; pick one that exports Netscape format and works offline). Sign in to youtube.com, ideally with a spare Google account rather than your main one, open youtube.com, and use the add-on to export the cookies for that site. Save the file somewhere private, then in Settings press Cookies file... and pick it.
+Most videos don't need it. Age-restricted and members-only videos, and YouTube's "confirm you're not a bot" check, do. For those, the app signs in with a cookies file: a cookies.txt (Netscape format) that you export from your own browser. It's off to start with.
+The add-on to use is Get cookies.txt LOCALLY. It's free, open source, and makes the file on your PC without sending anything anywhere. Settings, Sign in to YouTube, has buttons that open it for Chrome or Edge, and for Firefox.
+1. Install Get cookies.txt LOCALLY in your browser.
+2. Sign in to youtube.com, ideally with a spare Google account rather than your main one.
+3. With youtube.com open, click the add-on and press Export. It saves a cookies.txt (Netscape format).
+4. Move the file somewhere private. In YouTube Downloader, open Settings, press Cookies file..., pick it, and press Save.
 Keep the file private: it's your YouTube sign-in. Never share it, email it or put it online. The app keeps only where the file is, in its settings on this PC; it never copies the file or writes what's in it to its log. If YouTube says the cookies have run out (it changes them now and then), export a new file and pick it again.
 
 SETTINGS
-Where downloads go (Downloads\YouTube to start with), the file name (yt-dlp's pattern, %(title)s.%(ext)s to start with: Default puts it back), a folder for each playlist, how many downloads at once, how subtitles are saved (inside the video, or a .srt file beside it) and whether YouTube's automatic subtitles are used when there are no proper ones, signing in (your browser or a cookies file), and where yt-dlp, FFmpeg and Deno are. Save keeps the window open, so you can check what you changed; Close shuts it.
+Where downloads go (Downloads\YouTube to start with), the file name (yt-dlp's pattern, %(title)s.%(ext)s to start with: Default puts it back), a folder for each playlist, how many downloads at once, how subtitles are saved (inside the video, or a .srt file beside it) and whether YouTube's automatic subtitles are used when there are no proper ones, signing in with a cookies file, and where yt-dlp, FFmpeg and Deno are. Save keeps the window open, so you can check what you changed; Close shuts it.
 
 KEYS
 Enter in the link box looks it up. Ctrl+L goes to the link box, Ctrl+F to Find. In Downloads, Delete removes the picked downloads, Space pauses or resumes them.
@@ -794,7 +798,7 @@ LOOK
 The Look button switches between Light, Dark and the same as Windows, from the next start.
 
 WHAT'S SENT OVER THE INTERNET
-yt-dlp talks to YouTube to look up and download videos. The app fetches video pictures from YouTube, and checks yt-dlp's page on GitHub once a day for a newer version. If you sign in (your browser or a cookies file), yt-dlp reads those YouTube cookies on this PC and sends them to YouTube only. Nothing about you is sent anywhere else. Your settings, history and the pictures it keeps stay on this PC.
+yt-dlp talks to YouTube to look up and download videos. The app fetches video pictures from YouTube, and checks yt-dlp's page on GitHub once a day for a newer version. If you pick a cookies file, yt-dlp reads it on this PC and sends those YouTube cookies to YouTube only. Nothing about you is sent anywhere else. Your settings, history and the pictures it keeps stay on this PC.
 This app is not made by, or connected with, YouTube or Google.
 '@
 
@@ -1350,8 +1354,8 @@ namespace YtCore
             string l = t.ToLowerInvariant();
             if (l.Contains("private video")) return "This video is private: only people the owner chose can watch it.";
             if (l.Contains("confirm your age") || l.Contains("age-restricted") || l.Contains("inappropriate for some users"))
-                return "This video is age-restricted, so YouTube needs you signed in. In Settings, under Sign in to YouTube, pick your browser or a cookies file (Help says how to make one).";
-            if (l.Contains("not a bot")) return "YouTube wants to check you're not a robot. In Settings, under Sign in to YouTube, pick your browser or a cookies file, or try again later.";
+                return "This video is age-restricted, so YouTube needs you signed in. In Settings, under Sign in to YouTube, pick a cookies file (Help says how to make one with Get cookies.txt LOCALLY).";
+            if (l.Contains("not a bot")) return "YouTube wants to check you're not a robot. In Settings, under Sign in to YouTube, pick a cookies file (Help says how), or try again later.";
             if (l.Contains("members-only") || l.Contains("join this channel") || l.Contains("subscriber_only")) return "This video is for the channel's paying members only.";
             if (l.Contains("premieres in") || l.Contains("live event will begin") || l.Contains("this live event")) return "This is a live stream or premiere that hasn't started yet. Try again once it has finished.";
             if (l.Contains("removed by the uploader") || l.Contains("has been removed") || l.Contains("account associated with this video has been terminated")) return "This video has been taken down, so it can't be downloaded.";
@@ -1366,14 +1370,14 @@ namespace YtCore
             if (l.Contains("getaddrinfo") || l.Contains("timed out") || l.Contains("unable to download webpage") || l.Contains("connection") || l.Contains("network") || l.Contains("urlopen error"))
                 return "The internet connection dropped or YouTube couldn't be reached. Check you're online, then try again.";
             if (l.Contains("cookies are no longer valid") || l.Contains("have likely been rotated") || (l.Contains("cookies") && (l.Contains("expired") || l.Contains("invalid"))))
-                return "The YouTube sign-in in your cookies file has run out (YouTube changes it now and then, often when you use that account in the browser). Export a new cookies.txt and pick it in Settings with Cookies file....";
+                return "The YouTube sign-in in your cookies file has run out (YouTube changes it now and then, often when you use that account in the browser). Export a new cookies.txt with Get cookies.txt LOCALLY and pick it in Settings with Cookies file....";
             if (l.Contains("netscape format") || (l.Contains("cookies") && l.Contains("no such file")))
-                return "The cookies file can't be used: it's missing or isn't a cookies.txt in Netscape format. Export it again with a cookies.txt browser add-on and pick it in Settings (see Help).";
-            if (l.Contains("cookies") && (l.Contains("could not") || l.Contains("failed") || l.Contains("permission") || l.Contains("locked") || l.Contains("decrypt")))
-                return "The browser's sign-in couldn't be read. Close that browser and try again, pick Firefox, or use a cookies file instead (Chrome and Edge often keep their cookies locked; Help says how).";
+                return "The cookies file can't be used: it's missing or isn't a cookies.txt in Netscape format. Export it again with Get cookies.txt LOCALLY and pick it in Settings (see Help).";
+            if (l.Contains("cookies") && (l.Contains("could not") || l.Contains("failed") || l.Contains("permission") || l.Contains("decrypt")))
+                return "The cookies file couldn't be read. Export it again with Get cookies.txt LOCALLY, pick it in Settings, and try again.";
             if (l.Contains("no space left") || l.Contains("disk full")) return "The drive is full. Free some space, or pick another folder in Settings.";
             if (l.Contains("permission denied") || l.Contains("access is denied")) return "The file couldn't be saved there (Windows didn't allow it). Pick another folder in Settings.";
-            if (l.Contains("sign in")) return "YouTube needs you signed in for this one. In Settings, under Sign in to YouTube, pick your browser or a cookies file (Help says how to make one).";
+            if (l.Contains("sign in")) return "YouTube needs you signed in for this one. In Settings, under Sign in to YouTube, pick a cookies file (Help says how to make one with Get cookies.txt LOCALLY).";
             return t;
         }
         public static string FromLines(string[] lines)
@@ -1599,10 +1603,9 @@ function Start-Ytdlp([string[]]$Arguments) {
 }
 
 function Get-CookieArgs {
-    <# The sign-in yt-dlp is given: a cookies file wins when both it and a browser are set.
-       Only the file's path is passed on; the app never reads, copies or logs what's in it. #>
+    <# The sign-in yt-dlp is given: the cookies file picked in Settings, if any.
+       Only the file's path is passed on; the app never copies the file or logs what's in it. #>
     if ($script:Settings.CookiesFile) { return @('--cookies', [string]$script:Settings.CookiesFile) }
-    if ($script:Settings.CookiesBrowser) { return @('--cookies-from-browser', $script:Settings.CookiesBrowser) }
     return @()
 }
 
@@ -1622,7 +1625,7 @@ function Test-CookiesFile([string]$Path) {
         $netscape = ($lines | Select-Object -First 3) -match '^#\s*(Netscape\s+)?HTTP Cookie File'
         $rows = @($lines | Where-Object { $_ -notmatch '^\s*(#(?!HttpOnly_)|$)' -and ($_ -split "`t").Count -ge 7 })
         $youtube = @($rows | Where-Object { $_ -match '^(#HttpOnly_)?\.?(www\.)?youtube\.com\t' })
-        if (-not $netscape -and -not $rows.Count) { return 'That file isn''t a cookies.txt in Netscape format. Export it again with a cookies.txt browser add-on (see Help).' }
+        if (-not $netscape -and -not $rows.Count) { return 'That file isn''t a cookies.txt in Netscape format. Export it again with Get cookies.txt LOCALLY (see Help).' }
         if (-not $youtube.Count) { return 'That cookies file has no YouTube cookies in it. Open youtube.com, signed in, then export cookies.txt again from that tab.' }
         return ''
     } catch { return "The cookies file couldn't be read: $($_.Exception.Message)" }
@@ -2460,7 +2463,6 @@ function Update-Work {
 # ---------------------------------------------------------------------------
 #  Settings window. Save keeps it open (Cancel becomes Close), so you can see what you changed.
 # ---------------------------------------------------------------------------
-$script:Browsers = [ordered]@{ '' = "Don't (most videos don't need it)"; firefox = 'Firefox'; edge = 'Microsoft Edge'; chrome = 'Google Chrome'; brave = 'Brave'; opera = 'Opera'; vivaldi = 'Vivaldi' }
 
 function Show-Settings {
     $x = @'
@@ -2514,15 +2516,18 @@ STYLES
           <TextBlock Text="Sign in to YouTube" FontWeight="SemiBold" FontSize="15" Margin="0,0,0,4"/>
           <TextBlock Foreground="{Soft}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"
                      Text="Only for age-restricted or members-only videos and YouTube's &quot;not a bot&quot; check. Off to start with."/>
-          <TextBlock Text="Sign in with my browser" Margin="0,0,0,4"/>
-          <ComboBox x:Name="SetBrowser"/>
-          <TextBlock Text="Or with a cookies file" Margin="0,12,0,4"/>
-          <TextBox x:Name="SetCookies" Height="34" IsReadOnly="True" ToolTip="A cookies.txt (Netscape format) you exported from your browser"/>
+          <TextBlock Text="Cookies file" Margin="0,0,0,4"/>
+          <TextBox x:Name="SetCookies" Height="34" IsReadOnly="True" ToolTip="A cookies.txt (Netscape format) you exported with Get cookies.txt LOCALLY"/>
           <WrapPanel Margin="0,6,0,0">
             <Button x:Name="SetCookiesPick" Content="Cookies file..." Style="{StaticResource Small}"/>
             <Button x:Name="SetCookiesClear" Content="Clear" Style="{StaticResource Small}" Margin="0" ToolTip="Stop using a cookies file"/>
           </WrapPanel>
           <TextBlock x:Name="SetCookiesNote" Foreground="{Soft}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+          <TextBlock Text="Make one with Get cookies.txt LOCALLY (free; it never sends anything online):" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,4"/>
+          <WrapPanel>
+            <Button x:Name="SetCookiesChrome" Content="For Chrome or Edge" Style="{StaticResource Small}" ToolTip="Opens Get cookies.txt LOCALLY in the Chrome Web Store (Edge can use it too)"/>
+            <Button x:Name="SetCookiesFirefox" Content="For Firefox" Style="{StaticResource Small}" Margin="0" ToolTip="Opens Get cookies.txt LOCALLY on Firefox Add-ons"/>
+          </WrapPanel>
         </StackPanel>
       </Border>
     </Grid>
@@ -2565,7 +2570,7 @@ STYLES
     $script:SettingsWindow = $w
     $f = @{}
     foreach ($n in 'SetFolder', 'SetFolderPick', 'SetFolderOpen', 'SetPattern', 'SetPatternClear', 'SetPatternDefault', 'SetPatternNote', 'SetPlaylistFolder', 'SetAtOnce',
-                   'SetSubsEmbed', 'SetSubsFile', 'SetAutoSubs', 'SetBrowser', 'SetCookies', 'SetCookiesPick', 'SetCookiesClear', 'SetCookiesNote', 'SetYtdlp', 'SetYtdlpUpdate', 'SetYtdlpInstall', 'SetYtdlpPick', 'SetYtdlpFind', 'SetYtdlpWeb',
+                   'SetSubsEmbed', 'SetSubsFile', 'SetAutoSubs', 'SetCookies', 'SetCookiesPick', 'SetCookiesClear', 'SetCookiesNote', 'SetCookiesChrome', 'SetCookiesFirefox', 'SetYtdlp', 'SetYtdlpUpdate', 'SetYtdlpInstall', 'SetYtdlpPick', 'SetYtdlpFind', 'SetYtdlpWeb',
                    'SetAutoUpdate', 'SetFfmpeg', 'SetFfmpegInstall', 'SetFfmpegPick', 'SetFfmpegFind', 'SetDeno', 'SetDenoInstall', 'SetSave', 'SetCancel', 'SetSaved') { $f[$n] = $w.FindName($n) }
     $script:SetUI = $f
     $s = $script:Settings
@@ -2575,27 +2580,22 @@ STYLES
     $f.SetAtOnce.SelectedIndex = [Math]::Max(0, [Math]::Min(2, [int]$s.AtOnce - 1))
     $f.SetSubsEmbed.IsChecked = $s.SubsMode -ne 'File'; $f.SetSubsFile.IsChecked = $s.SubsMode -eq 'File'
     $f.SetAutoSubs.IsChecked = $s.AutoSubs -eq 'True'
-    $browserKeys = @($script:Browsers.Keys)
-    $f.SetBrowser.ItemsSource = @($script:Browsers.Values)
-    $f.SetBrowser.SelectedIndex = [Math]::Max(0, [Array]::IndexOf($browserKeys, [string]$s.CookiesBrowser))
     $f.SetAutoUpdate.IsChecked = $s.AutoUpdate -eq 'True'
     $f.SetCookies.Text = [string]$s.CookiesFile
     $noteCookies = {
         $file = $f.SetCookies.Text
         $f.SetCookiesClear.IsEnabled = [bool]$file
         $f.SetCookiesNote.Foreground = Get-Brush 'Soft'
-        if ($file -and $f.SetBrowser.SelectedIndex -gt 0) {
-            $f.SetCookiesNote.Foreground = Get-Brush 'Warn'
-            $f.SetCookiesNote.Text = 'Both are set: the cookies file is used, not the browser.'
-        } elseif ($file -and -not (Test-Path -LiteralPath $file -PathType Leaf)) {
+        if ($file -and -not (Test-Path -LiteralPath $file -PathType Leaf)) {
             $f.SetCookiesNote.Foreground = Get-Brush 'Bad'
             $f.SetCookiesNote.Text = 'That cookies file isn''t there any more. Pick it again, or press Clear.'
         } else {
-            $f.SetCookiesNote.Text = 'Keep a cookies file private: it''s your YouTube sign-in, so never share it or put it online. A spare Google account is safer than your main one. New Chrome and Edge lock their cookies, so a cookies file is often more reliable than the browser; Firefox still works. Help says how to make one.'
+            $f.SetCookiesNote.Text = 'Keep the file private: it''s your YouTube sign-in, so never share it or put it online. A spare Google account is safer than your main one.'
         }
     }
     & $noteCookies
-    $f.SetBrowser.Add_SelectionChanged({ & $noteCookies })
+    $f.SetCookiesChrome.Add_Click({ Start-Process $script:CookiesAddonChrome })
+    $f.SetCookiesFirefox.Add_Click({ Start-Process $script:CookiesAddonFirefox })
     $f.SetCookiesPick.Add_Click({ Invoke-Safely {
         $d = New-Object Microsoft.Win32.OpenFileDialog
         $d.Title = 'Pick your cookies.txt'
@@ -2670,13 +2670,11 @@ STYLES
         $script:Settings.AtOnce = [string]($f.SetAtOnce.SelectedIndex + 1)
         $script:Settings.SubsMode = if ($f.SetSubsFile.IsChecked) { 'File' } else { 'Embed' }
         $script:Settings.AutoSubs = [string][bool]$f.SetAutoSubs.IsChecked
-        $script:Settings.CookiesBrowser = $browserKeys[[Math]::Max(0, $f.SetBrowser.SelectedIndex)]
         $script:Settings.CookiesFile = [string]$f.SetCookies.Text
         $script:Settings.AutoUpdate = [string][bool]$f.SetAutoUpdate.IsChecked
         Save-AppSetting
         $f.SetSaved.Foreground = Get-Brush 'Good'
         $f.SetSaved.Text = 'Saved. Downloads that haven''t started yet use the new settings.'
-        if ($script:Settings.CookiesFile -and $script:Settings.CookiesBrowser) { $f.SetSaved.Text += ' Both sign-ins are set, so the cookies file is used.' }
         $f.SetCancel.Content = 'Close'
         Show-Summary; Show-SaveTo; Start-NextJobs
         Set-Status 'Settings saved.' 'Good'
