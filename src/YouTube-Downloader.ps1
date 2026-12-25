@@ -36,7 +36,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "YouTube Downloader v<version>".
 $script:AppName     = 'YouTube Downloader'
-$script:AppVersion  = '1.00'
+$script:AppVersion  = '1.01'
 $script:Description = 'PowerShell/WPF tool for downloading YouTube videos, playlists and channels with yt-dlp'
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/YouTube-Downloader'
@@ -755,7 +755,7 @@ Only download videos you're allowed to: your own, ones under a Creative Commons 
 YT-DLP AND FFMPEG
 If yt-dlp or FFmpeg isn't on this PC, the app says so at the top. Install with winget fetches them with Windows' own installer (winget), from their official packages. If you have them somewhere else, I have it somewhere else... lets you show the app where.
 YouTube changes often, and old copies of yt-dlp stop working, so the app checks once a day for a newer yt-dlp and updates it by itself (you can turn that off in Settings, and Update yt-dlp now updates it straight away).
-Deno is optional: yt-dlp uses it to work out YouTube's newest tricks, so a few qualities can be missing without it. Settings, Install Deno gets it with winget.
+Deno is optional: yt-dlp uses it to work out YouTube's newest tricks, so a few qualities can be missing without it. In Settings, Install Deno with winget gets it.
 
 GETTING A VIDEO
 Copy a YouTube link (from the address bar, or Share, Copy link), then press Paste (or click the box and press Ctrl+V), and Look it up (or Enter). Clear empties the box. The app shows the video's picture, name, channel, length and the best quality YouTube has.
@@ -792,7 +792,8 @@ The add-on to use is Get cookies.txt LOCALLY. It's free, open source, and makes 
 Keep the file private: it's your YouTube sign-in. Never share it, email it or put it online. The app keeps only where the file is, in its settings on this PC; it never copies the file or writes what's in it to its log. If YouTube says the cookies have run out (it changes them now and then), export a new file and pick it again.
 
 SETTINGS
-Where downloads go (Downloads\YouTube to start with), the file name (yt-dlp's pattern, %(title)s.%(ext)s to start with: Default puts it back), a folder for each playlist, how many downloads at once, how subtitles are saved (inside the video, or a .srt file beside it) and whether YouTube's automatic subtitles are used when there are no proper ones, signing in with a cookies file, and where yt-dlp, FFmpeg and Deno are. Save keeps the window open, so you can check what you changed; Close shuts it.
+Where downloads go (Downloads\YouTube to start with), the file name (yt-dlp's pattern, %(title)s.%(ext)s to start with: Default puts it back), a folder for each playlist, how many downloads at once, how subtitles are saved (Inside the video, or A .srt file beside the video) and whether YouTube's automatic subtitles are used when there are no proper ones (Automatic ones when there are no others), signing in with a cookies file, and where yt-dlp, FFmpeg and Deno are. Save keeps the window open, so you can check what you changed; Close shuts it.
+Find it again (beside yt-dlp or FFmpeg) forgets the file you picked and looks in the usual places again.
 
 KEYS
 Enter in the link box looks it up. Ctrl+L goes to the link box, Ctrl+F to Find. In Downloads, Delete removes the picked downloads, Space pauses or resumes them.

@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.01] - 2026-12-25
+
+### Changed
+- **Help** now names every button: the subtitle choices (A .srt file beside the video, Automatic ones when there are no others), Find it again and Install Deno with winget.
+
 ## [1.00] - 2026-12-23
 First release.
 
