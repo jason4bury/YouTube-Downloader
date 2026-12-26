@@ -36,7 +36,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "YouTube Downloader v<version>".
 $script:AppName     = 'YouTube Downloader'
-$script:AppVersion  = '1.02'
+$script:AppVersion  = '1.03'
 $script:Description = 'PowerShell/WPF tool for downloading YouTube videos, playlists and channels with yt-dlp'
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/YouTube-Downloader'
@@ -348,11 +348,11 @@ function Test-DarkLook {
 $script:Dark = Test-DarkLook
 if ($env:YTD_LOOK -eq 'Dark') { $script:Dark = $true } elseif ($env:YTD_LOOK -eq 'Light') { $script:Dark = $false }   # only for tests and screenshots
 $script:Palette = if ($script:Dark) {
-    @{ Page = '#0F0F0F'; Card = '#1F1F1F'; Line = '#3A3A3A'; Ink = '#F1F1F1'; Soft = '#AAAAAA'; Accent = '#E60000'; AccentInk = '#FFFFFF'
+    @{ Page = '#0F0F0F'; Card = '#1F1F1F'; Line = '#3A3A3A'; ScrollThumb = '#3A3A3A'; Ink = '#F1F1F1'; Soft = '#AAAAAA'; Accent = '#E60000'; AccentInk = '#FFFFFF'
        Field = '#121212'; Hover = '#272727'; Select = '#3A3A3A'; Good = '#3EC15A'; Warn = '#FFA64D'; Bad = '#FF6B63'; Band = '#3A3A3A'; Track = '#5C2626'; TrackPaused = '#6E6E6E'
        Red = '#FF0000'; Bar = '#CC0000'; BarInk = '#FFFFFF'; Tile = '#272727'; TileInk = '#AAAAAA'; Chip = '#272727'; ChipOn = '#F1F1F1'; ChipOnInk = '#0F0F0F' }
 } else {
-    @{ Page = '#F2F2F2'; Card = '#FFFFFF'; Line = '#E0E0E0'; Ink = '#0F0F0F'; Soft = '#606060'; Accent = '#CC0000'; AccentInk = '#FFFFFF'
+    @{ Page = '#F2F2F2'; Card = '#FFFFFF'; Line = '#E0E0E0'; ScrollThumb = '#898989'; Ink = '#0F0F0F'; Soft = '#606060'; Accent = '#CC0000'; AccentInk = '#FFFFFF'
        Field = '#FFFFFF'; Hover = '#F2F2F2'; Select = '#E5E5E5'; Good = '#1E8E3E'; Warn = '#B45300'; Bad = '#CC0000'; Band = '#E5E5E5'; Track = '#F6C4C4'; TrackPaused = '#9E9E9E'
        Red = '#FF0000'; Bar = '#FF0000'; BarInk = '#FFFFFF'; Tile = '#272727'; TileInk = '#AAAAAA'; Chip = '#F2F2F2'; ChipOn = '#0F0F0F'; ChipOnInk = '#FFFFFF' }
 }
@@ -437,7 +437,7 @@ $script:Styles = @'
     </Style>
     <Style x:Key="YtThumb" TargetType="Thumb">
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Thumb">
-        <Border x:Name="T" CornerRadius="4" Background="{Line}"/>
+        <Border x:Name="T" CornerRadius="4" Background="{ScrollThumb}"/>
         <ControlTemplate.Triggers>
           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="T" Property="Background" Value="{Soft}"/></Trigger>
           <Trigger Property="IsDragging" Value="True"><Setter TargetName="T" Property="Background" Value="{Accent}"/></Trigger>
