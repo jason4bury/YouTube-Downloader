@@ -36,7 +36,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "YouTube Downloader v<version>".
 $script:AppName     = 'YouTube Downloader'
-$script:AppVersion  = '1.01'
+$script:AppVersion  = '1.02'
 $script:Description = 'PowerShell/WPF tool for downloading YouTube videos, playlists and channels with yt-dlp'
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/YouTube-Downloader'
@@ -321,7 +321,7 @@ function Get-DefaultFolder {
     <# Downloads\YouTube: the user's own Downloads folder (wherever Windows keeps it), then YouTube. #>
     $dl = ''
     try { $dl = [string](Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -Name '{374DE290-123F-4565-9164-39C4925E467B}' -ErrorAction Stop).'{374DE290-123F-4565-9164-39C4925E467B}' }
-    catch { $dl = '' }
+    catch { $dl = '' }  # no Downloads setting: the usual place is used
     if ($dl) { $dl = [Environment]::ExpandEnvironmentVariables($dl) } else { $dl = Join-Path $env:USERPROFILE 'Downloads' }
     return (Join-Path $dl 'YouTube')
 }
@@ -340,7 +340,7 @@ function Test-DarkLook {
         'Dark' { return $true }
         'System' {
             try { return ([int](Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name AppsUseLightTheme -ErrorAction Stop).AppsUseLightTheme -eq 0) }
-            catch { return $false }
+            catch { return $false }  # no theme setting in the registry: use the light look
         }
         default { return $false }
     }
@@ -2195,7 +2195,7 @@ function Complete-OneJob([YtCore.Job]$Job) {
 
 function Complete-Done([YtCore.Job]$Job) {
     $Job.State = 'Done'; $Job.Percent = 100
-    $size = try { [YtCore.Format]::Size((Get-Item -LiteralPath $Job.File).Length) } catch { '' }
+    $size = try { [YtCore.Format]::Size((Get-Item -LiteralPath $Job.File).Length) } catch { '' }  # the file may have been moved: no size shown
     $Job.Detail = (@('Done', $size, $Job.Item.Length) | Where-Object { $_ }) -join '  ·  '
     $Job.Item.Got = $true
     [YtCore.Archive]::Add($Job.Item.Id)
