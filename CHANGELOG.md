@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 ## [1.02] - 2026-12-26
 
 ### Changed
+- If the app can't read its list of downloaded videos (the download archive), or can't take a video off it after **Remove from history**, it now writes that in its log instead of saying nothing. The same goes for a problem keeping the tool lines in **Settings** up to date.
 - Tidied the code: the few places where the app deliberately lets a small problem pass (for example when Windows has no light/dark setting to read) now say why. Nothing you see changes.
 
 ## [1.01] - 2026-12-25

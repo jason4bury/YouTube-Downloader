@@ -916,7 +916,7 @@ namespace YtCore
                 return w + (FileThere ? "" : "  ·  the file isn't there any more");
             }
         }
-        public bool FileThere { get { try { return File != "" && System.IO.File.Exists(File); } catch { return false; } } }
+        public bool FileThere { get { try { return File != "" && System.IO.File.Exists(File); } catch { return false; /* deliberate: a bad path counts as "not there" */ } } }
         public string Tip
         {
             get
@@ -1066,10 +1066,10 @@ namespace YtCore
                     System.IO.File.WriteAllBytes(tmp, bytes);
                     if (!System.IO.File.Exists(f)) System.IO.File.Move(tmp, f); else System.IO.File.Delete(tmp);
                 }
-                else { try { System.IO.File.SetLastWriteTime(f, DateTime.Now); } catch { } }
+                else { try { System.IO.File.SetLastWriteTime(f, DateTime.Now); } catch { /* best effort: only keeps the picture from being pruned */ } }
                 p.SetThumb(f, big);
             }
-            catch { }
+            catch { /* deliberate: one picture that won't download just stays blank; too many to log */ }
         }
         public static void Prune(int days)
         {
@@ -1077,9 +1077,9 @@ namespace YtCore
             {
                 if (Dir == "" || !Directory.Exists(Dir)) return;
                 DateTime old = DateTime.Now.AddDays(-days);
-                foreach (var f in new DirectoryInfo(Dir).GetFiles()) if (f.LastWriteTime < old || f.Name.EndsWith(".part")) { try { f.Delete(); } catch { } }
+                foreach (var f in new DirectoryInfo(Dir).GetFiles()) if (f.LastWriteTime < old || f.Name.EndsWith(".part")) { try { f.Delete(); } catch { /* best effort: a picture in use is pruned next time */ } }
             }
-            catch { }
+            catch { /* best effort: tidying old pictures; it tries again next start */ }
         }
     }
 
@@ -1137,7 +1137,7 @@ namespace YtCore
         public bool KeepLines = true;
         public readonly List<string> All = new List<string>();
         Process proc;
-        public int ProcessId { get { try { return proc != null ? proc.Id : 0; } catch { return 0; } } }
+        public int ProcessId { get { try { return proc != null ? proc.Id : 0; } catch { return 0; /* deliberate: not started or already gone */ } } }
 
         // Windows command-line quoting for one argument (the way yt-dlp, a Python program, reads it back).
         public static string Quote(string a)
@@ -1196,7 +1196,7 @@ namespace YtCore
         void Finish()
         {
             // WaitForExit() with no time would wait for this very reader to finish: a deadlock.
-            try { if (proc.WaitForExit(120000)) ExitCode = proc.ExitCode; } catch { }
+            try { if (proc.WaitForExit(120000)) ExitCode = proc.ExitCode; } catch { /* deliberate: ExitCode stays -1, which the app reports as a failed run */ }
             Done = true;
         }
         public string[] Take()
@@ -1217,7 +1217,7 @@ namespace YtCore
                 psi.UseShellExecute = false; psi.CreateNoWindow = true;
                 using (var k = Process.Start(psi)) k.WaitForExit(10000);
             }
-            catch { try { proc.Kill(); } catch { } }
+            catch { try { proc.Kill(); } catch { /* best effort: the program may have ended by itself */ } }
         }
     }
 
@@ -1257,7 +1257,7 @@ namespace YtCore
         static double N(Dictionary<string, object> d, string k)
         {
             object v; if (d == null || !d.TryGetValue(k, out v) || v == null) return 0;
-            try { return Convert.ToDouble(v, CultureInfo.InvariantCulture); } catch { return 0; }
+            try { return Convert.ToDouble(v, CultureInfo.InvariantCulture); } catch { return 0; /* deliberate: a field yt-dlp left odd counts as 0 */ }
         }
         static IEnumerable<object> A(Dictionary<string, object> d, string k)
         {
@@ -1403,8 +1403,11 @@ namespace YtCore
     {
         static HashSet<string> ids = new HashSet<string>();
         public static int Count { get { return ids.Count; } }
+        // The last problem reading or rewriting the archive file ("" when none); the app writes it to its log.
+        public static string LastError = "";
         public static void Load(string path)
         {
+            LastError = "";
             var set = new HashSet<string>();
             try
             {
@@ -1415,7 +1418,7 @@ namespace YtCore
                         if (p.Length == 2) set.Add(p[1].Trim());
                     }
             }
-            catch { }
+            catch (Exception e) { LastError = "The download archive couldn't be read: " + e.Message; }
             ids = set;
         }
         public static bool Has(string id) { return id != "" && ids.Contains(id); }
@@ -1423,6 +1426,7 @@ namespace YtCore
         // Takes a video out of the archive, so yt-dlp downloads it again.
         public static void Forget(string path, string id)
         {
+            LastError = "";
             try
             {
                 if (!System.IO.File.Exists(path)) return;
@@ -1430,7 +1434,7 @@ namespace YtCore
                 System.IO.File.WriteAllLines(path, keep);
                 ids.Remove(id);
             }
-            catch { }
+            catch (Exception e) { LastError = "The download archive couldn't be changed for " + id + ": " + e.Message; }
         }
     }
 
@@ -2400,7 +2404,7 @@ function Read-History {
                 $i.Id = [string]$h.Id; $i.Title = [string]$h.Title; $i.Channel = [string]$h.Channel; $i.Url = [string]$h.Url; $i.Playlist = [string]$h.Playlist
                 $i.Seconds = [int]$h.Seconds; $i.File = [string]$h.File; $i.Kind = [string]$h.Kind; $i.Quality = [string]$h.Quality
                 $i.ThumbUrl = if ($env:YTD_THUMBS) { [YtCore.Item]::ThumbFor($i.Id, $env:YTD_THUMBS) } elseif ([YtCore.Info]::IsVideoId($i.Id)) { [YtCore.Item]::ThumbFor($i.Id, '') } else { '' }
-                try { $i.GotAt = [datetime]::Parse([string]$h.GotAt, [Globalization.CultureInfo]::InvariantCulture) } catch { $i.GotAt = Get-Date }
+                try { $i.GotAt = [datetime]::Parse([string]$h.GotAt, [Globalization.CultureInfo]::InvariantCulture) } catch { $i.GotAt = Get-Date }  # an unreadable date: today is shown instead
                 $i.Got = $true
                 $list.Add($i)
             }
@@ -2477,6 +2481,7 @@ function Remove-History {
         [void]$script:History.Remove($p)
         if (-not ($script:History | Where-Object { $_.Id -eq $p.Id })) {
             [YtCore.Archive]::Forget($script:ArchivePath, $p.Id)
+            if ([YtCore.Archive]::LastError) { Write-AppLog ([YtCore.Archive]::LastError) }
             foreach ($it in @(Get-LookItem $p.Id)) { $it.Got = $false }
         }
     }
@@ -2727,7 +2732,7 @@ STYLES
         try {
             $now = [bool]$script:ToolRun
             if ($now -ne $script:SetBusyWas) { $script:SetBusyWas = $now; & $showTools; if (-not $now) { $f.SetSaved.Text = '' } }
-        } catch { $this.Stop() }
+        } catch { Write-AppLog "Settings tool lines: $($_.Exception.Message)"; $this.Stop() }
     })
     $tt.Start()
     $w.Add_Closed({ $tt.Stop(); $script:SettingsWindow = $null })
@@ -3313,6 +3318,7 @@ try {
         Get-ChildItem -LiteralPath $script:JobDir -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
         Find-Tools
         [YtCore.Archive]::Load($script:ArchivePath)
+        if ([YtCore.Archive]::LastError) { Write-AppLog ([YtCore.Archive]::LastError) }
         Read-History
         Read-Queue
         Show-ToolBanner
