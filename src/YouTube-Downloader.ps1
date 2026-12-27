@@ -36,7 +36,7 @@ $ErrorActionPreference = 'Stop'
 # The version lives here and in CHANGELOG.md; Build.cmd stops if they disagree.
 # Two-digit minor: 1.00, 1.01 ... 1.10. The release folder is "YouTube Downloader v<version>".
 $script:AppName     = 'YouTube Downloader'
-$script:AppVersion  = '1.03'
+$script:AppVersion  = '1.04'
 $script:Description = 'PowerShell/WPF tool for downloading YouTube videos, playlists and channels with yt-dlp'
 $script:Copyright   = 'Copyright (c) 2026 Jason Rhodes'
 $script:RepoUrl     = 'https://github.com/jason4bury/YouTube-Downloader'
@@ -748,87 +748,151 @@ function Show-About {
 #  Help
 # ---------------------------------------------------------------------------
 $script:HelpText = @'
-WHAT IT DOES
-YouTube Downloader saves YouTube videos to your PC, as a video (MP4) or just the sound (MP3), so you can watch or listen without the internet, on any player or TV. You can download one video, a whole playlist, or the videos of a channel. It's a friendly window on yt-dlp, the free downloader that does the work, and FFmpeg, which puts the picture and sound together and makes the MP3s.
+=== Getting started
+## What it does
+YouTube Downloader saves YouTube videos to your PC, as a video (MP4) or just the sound (MP3), so you can watch or listen without the internet, on any player or TV. You can download one video, a whole playlist, or the videos of a channel.
+It's a friendly window on yt-dlp, the free downloader that does the work, and FFmpeg, which puts the picture and sound together and makes the MP3s.
 Only download videos you're allowed to: your own, ones under a Creative Commons licence, or ones the owner lets you save. YouTube's terms don't allow downloading other videos.
+## yt-dlp and FFmpeg
+- If yt-dlp or FFmpeg isn't on this PC, the app says so at the top. Install with winget fetches them with Windows' own installer (winget), from their official packages. If you have them somewhere else, I have it somewhere else... lets you show the app where.
+- YouTube changes often, and old copies of yt-dlp stop working, so the app checks once a day for a newer yt-dlp and updates it by itself (you can turn that off in Settings, and Update yt-dlp now updates it straight away).
+- Deno is optional: yt-dlp uses it to work out YouTube's newest tricks, so a few qualities can be missing without it. In Settings, Install Deno with winget gets it.
 
-YT-DLP AND FFMPEG
-If yt-dlp or FFmpeg isn't on this PC, the app says so at the top. Install with winget fetches them with Windows' own installer (winget), from their official packages. If you have them somewhere else, I have it somewhere else... lets you show the app where.
-YouTube changes often, and old copies of yt-dlp stop working, so the app checks once a day for a newer yt-dlp and updates it by itself (you can turn that off in Settings, and Update yt-dlp now updates it straight away).
-Deno is optional: yt-dlp uses it to work out YouTube's newest tricks, so a few qualities can be missing without it. In Settings, Install Deno with winget gets it.
-
-GETTING A VIDEO
-Copy a YouTube link (from the address bar, or Share, Copy link), then press Paste (or click the box and press Ctrl+V), and Look it up (or Enter). Clear empties the box. The app shows the video's picture, name, channel, length and the best quality YouTube has.
-Pick Video (MP4) or Audio only (MP3), the quality, whether you want English subtitles (videos only) and whether to keep the video's picture as the file's cover, then press Download.
+=== Downloading
+## Getting a video
+1. Copy a YouTube link (from the address bar, or Share, Copy link).
+2. Press Paste (or click the box and press Ctrl+V), and Look it up (or Enter). Clear empties the box. The app shows the video's picture, name, channel, length and the best quality YouTube has.
+3. Pick Video (MP4) or Audio only (MP3), the quality, whether you want English subtitles (videos only) and whether to keep the video's picture as the file's cover, then press Download.
 Quality: Best gets the best there is; the others get that size, or the nearest smaller one when YouTube hasn't got it. For MP3s, Best is the highest quality setting (about 245k), or pick 320k, 192k or 128k.
-
-PLAYLISTS AND CHANNELS
-A playlist link, or a channel's link (like youtube.com/@name), lists all of its videos with a tick box each. Type in Find to show only the videos with all the words you type; Clear empties it. Tick the ones you want (Select all and Unselect all tick or untick every one shown), and press Download ticked. Videos from a playlist or channel go in a folder named after it (you can turn that off in Settings).
-GOT IT marks videos you've downloaded before, and IN QUEUE ones waiting to download.
-
-DOWNLOADS
+## Playlists and channels
+A playlist link, or a channel's link (like youtube.com/@name), lists all of its videos with a tick box each.
+- Type in Find to show only the videos with all the words you type; Clear empties it.
+- Tick the ones you want (Select all and Unselect all tick or untick every one shown), and press Download ticked.
+- Videos from a playlist or channel go in a folder named after it (you can turn that off in Settings).
+- GOT IT marks videos you've downloaded before, and IN QUEUE ones waiting to download.
+## Downloads
 The Downloads tab shows each download with a progress bar, its speed and the time left. They download one after another (or up to three at once, in Settings).
-Pause stops the picked downloads and keeps what's been got so far; Resume carries on from there. Cancel stops them and removes the part-done file. Move up and Move down change which comes next. Remove takes the picked ones off the list. Play opens a finished download, Open folder shows it in File Explorer, and What happened shows what yt-dlp said, which helps when one fails. Clear finished tidies the list.
+- Pause stops the picked downloads and keeps what's been got so far; Resume carries on from there.
+- Cancel stops them and removes the part-done file.
+- Move up and Move down change which comes next. Remove takes the picked ones off the list.
+- Play opens a finished download, Open folder shows it in File Explorer, and What happened shows what yt-dlp said, which helps when one fails.
+- Clear finished tidies the list.
 If you close the app while downloads are waiting or going, they carry on from where they got to the next time it opens.
-
-DOWNLOADED BEFORE
+## Downloaded before
 The app remembers every video it has downloaded (yt-dlp's download archive). When you ask for one again it says so, and asks whether to download it again.
-
-HISTORY
+## History
 The History tab lists everything downloaded, newest first. Find (with Clear) searches it. Play, Open folder and Download again work on the picked one; Remove from history takes it off the list but keeps the file.
-
-WHEN SOMETHING GOES WRONG
-The app explains in plain words when a video can't be downloaded: it's private, it's been removed, it's for members only, it's age-restricted, it's a live stream that hasn't started, or the internet dropped. Age-restricted videos, and the "confirm you're not a bot" message, need you signed in: see SIGNING IN below.
+## When something goes wrong
+The app explains in plain words when a video can't be downloaded: it's private, it's been removed, it's for members only, it's age-restricted, it's a live stream that hasn't started, or the internet dropped. Age-restricted videos, and the "confirm you're not a bot" message, need you signed in: see the Signing in page.
 If downloads that used to work start failing, press Update yt-dlp now in Settings.
 
-SIGNING IN
+=== Signing in
+## When you need it
 Most videos don't need it. Age-restricted and members-only videos, and YouTube's "confirm you're not a bot" check, do. For those, the app signs in with a cookies file: a cookies.txt (Netscape format) that you export from your own browser. It's off to start with.
 The add-on to use is Get cookies.txt LOCALLY. It's free, open source, and makes the file on your PC without sending anything anywhere. Settings, Sign in to YouTube, has buttons that open it for Chrome or Edge, and for Firefox.
+## Setting it up
 1. Install Get cookies.txt LOCALLY in your browser.
 2. Sign in to youtube.com, ideally with a spare Google account rather than your main one.
 3. With youtube.com open, click the add-on and press Export. It saves a cookies.txt (Netscape format).
 4. Move the file somewhere private. In YouTube Downloader, open Settings, press Cookies file..., pick it, and press Save.
 5. Press Test cookies to check it works. It looks inside the file on this PC (are YouTube's sign-in cookies there, and in date?), then asks YouTube, through yt-dlp, for your Watch later list, which only shows when you're signed in. It says Signed in OK, Signed out (export a new one), or Couldn't check (no internet or a yt-dlp problem). Nothing from the file is shown or logged.
+## Keep the file private
 Keep the file private: it's your YouTube sign-in. Never share it, email it or put it online. The app keeps only where the file is, in its settings on this PC; it never copies the file or writes what's in it to its log. If YouTube says the cookies have run out (it changes them now and then), export a new file and pick it again.
 
-SETTINGS
-Where downloads go (Downloads\YouTube to start with), the file name (yt-dlp's pattern, %(title)s.%(ext)s to start with: Default puts it back), a folder for each playlist, how many downloads at once, how subtitles are saved (Inside the video, or A .srt file beside the video) and whether YouTube's automatic subtitles are used when there are no proper ones (Automatic ones when there are no others), signing in with a cookies file, and where yt-dlp, FFmpeg and Deno are. Save keeps the window open, so you can check what you changed; Close shuts it.
-Find it again (beside yt-dlp or FFmpeg) forgets the file you picked and looks in the usual places again.
-
-KEYS
-Enter in the link box looks it up. Ctrl+L goes to the link box, Ctrl+F to Find. In Downloads, Delete removes the picked downloads, Space pauses or resumes them.
-
-LOOK
+=== More
+## Settings
+- Where downloads go (Downloads\YouTube to start with).
+- The file name (yt-dlp's pattern, %(title)s.%(ext)s to start with: Default puts it back).
+- A folder for each playlist, and how many downloads at once.
+- How subtitles are saved (Inside the video, or A .srt file beside the video) and whether YouTube's automatic subtitles are used when there are no proper ones (Automatic ones when there are no others).
+- Signing in with a cookies file.
+- Where yt-dlp, FFmpeg and Deno are. Find it again (beside yt-dlp or FFmpeg) forgets the file you picked and looks in the usual places again.
+- Save keeps the window open, so you can check what you changed; Close shuts it.
+## Keys
+- Enter in the link box looks it up.
+- Ctrl+L goes to the link box, Ctrl+F to Find.
+- In Downloads, Delete removes the picked downloads, Space pauses or resumes them.
+## Look
 The Look button switches between Light, Dark and the same as Windows, from the next start.
-
-WHAT'S SENT OVER THE INTERNET
+## What's sent over the internet
 yt-dlp talks to YouTube to look up and download videos. The app fetches video pictures from YouTube, and checks yt-dlp's page on GitHub once a day for a newer version. If you pick a cookies file, yt-dlp reads it on this PC and sends those YouTube cookies to YouTube only. Nothing about you is sent anywhere else. Your settings, history and the pictures it keeps stay on this PC.
 This app is not made by, or connected with, YouTube or Google.
 '@
 
 function Show-Help {
+    <# Help, one page per topic (buttons along the top). -Topic opens a page, such as More. #>
+    param([string]$Topic = 'Getting started', $Owner = $script:Window)
     $x = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Width="740" Height="680" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
-        FontFamily="Segoe UI" FontSize="13.5" Background="{Card}" Foreground="{Ink}">
+        Width="1100" Height="880" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        FontFamily="Segoe UI" FontSize="14.5" Background="{Card}" Foreground="{Ink}">
   <Window.Resources>
 STYLES
   </Window.Resources>
-  <DockPanel Margin="22,18,22,16">
+  <DockPanel Margin="24,18,24,16">
+    <WrapPanel x:Name="HelpTabs" DockPanel.Dock="Top" Margin="0,0,0,14"/>
     <Button x:Name="HelpClose" DockPanel.Dock="Bottom" Content="Close" HorizontalAlignment="Right" MinWidth="80" Margin="0,14,0,0" IsCancel="True" IsDefault="True"/>
-    <ScrollViewer VerticalScrollBarVisibility="Auto"><TextBlock x:Name="HelpText" TextWrapping="Wrap" LineHeight="21" Margin="0,0,10,0"/></ScrollViewer>
+    <Border BorderBrush="{Line}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+      <ScrollViewer x:Name="HelpScroll" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="HelpHost" Margin="0,0,14,0" MaxWidth="880" HorizontalAlignment="Left"/></ScrollViewer>
+    </Border>
   </DockPanel>
 </Window>
 '@.Replace('STYLES', $script:Styles)
-    $w = New-XamlWindow $x $script:Window
+    $w = New-XamlWindow $x $Owner
     $w.Title = "$script:AppName Help"
-    $tb = $w.FindName('HelpText')
+    $pages = [ordered]@{}
+    $name = ''
     foreach ($line in ($script:HelpText -split "`r?`n")) {
-        if ($tb.Inlines.Count) { $tb.Inlines.Add((New-Object Windows.Documents.LineBreak)) }
-        $run = New-Object Windows.Documents.Run $line
-        if ($line -cmatch '^[A-Z][A-Z_ ?''-]+$') { $run.FontWeight = 'SemiBold'; $run.Foreground = Get-Brush 'Accent' }
-        $tb.Inlines.Add($run)
+        if ($line -match '^=== (.+)$') { $name = $Matches[1]; $pages[$name] = New-Object System.Collections.Generic.List[string]; continue }
+        if ($name) { $pages[$name].Add($line) }
     }
+    $state = @{ Window = $w; Pages = $pages; Host = $w.FindName('HelpHost'); Scroll = $w.FindName('HelpScroll'); Tabs = $w.FindName('HelpTabs'); Buttons = @{} }
+    $state.Show = {
+        param($st, [string]$Page)
+        $hostPanel = $st.Host
+        $hostPanel.Children.Clear()
+        foreach ($k in $st.Buttons.Keys) {
+            $b = $st.Buttons[$k]
+            if ($k -eq $Page) { $b.Style = $st.Window.FindResource('Accent') } else { $b.ClearValue([Windows.FrameworkElement]::StyleProperty) }
+        }
+        $title = New-Object Windows.Controls.TextBlock
+        $title.Text = $Page; $title.FontSize = 22; $title.FontWeight = 'SemiBold'; $title.Margin = '0,0,0,4'
+        [void]$hostPanel.Children.Add($title)
+        foreach ($line in $st.Pages[$Page]) {
+            if (-not $line.Trim()) { continue }
+            $tb = New-Object Windows.Controls.TextBlock
+            $tb.TextWrapping = 'Wrap'; $tb.LineHeight = 22
+            if ($line -match '^## (.+)$') {
+                $tb.Text = $Matches[1]; $tb.FontWeight = 'SemiBold'; $tb.FontSize = 16; $tb.Foreground = Get-Brush 'Accent'; $tb.Margin = '0,16,0,6'
+                [void]$hostPanel.Children.Add($tb); continue
+            }
+            $mark = ''
+            if ($line -match '^(\d+)\. (.+)$') { $mark = "$($Matches[1])."; $line = $Matches[2] }
+            elseif ($line -match '^- (.+)$') { $mark = [string][char]0x2022; $line = $Matches[1] }
+            if ($mark) {
+                $row = New-Object Windows.Controls.DockPanel
+                $row.Margin = '6,2,0,4'
+                $m = New-Object Windows.Controls.TextBlock
+                $m.Text = $mark; $m.Width = 26; $m.Foreground = Get-Brush 'Accent'; $m.FontWeight = 'SemiBold'; $m.LineHeight = 22
+                [Windows.Controls.DockPanel]::SetDock($m, 'Left')
+                $tb.Text = $line
+                [void]$row.Children.Add($m); [void]$row.Children.Add($tb)
+                [void]$hostPanel.Children.Add($row); continue
+            }
+            $tb.Text = $line; $tb.Margin = '0,0,0,6'
+            [void]$hostPanel.Children.Add($tb)
+        }
+        $st.Scroll.ScrollToTop()
+    }
+    foreach ($p in $pages.Keys) {
+        $b = New-Object Windows.Controls.Button
+        $b.Content = $p; $b.Margin = '0,0,8,8'; $b.MinWidth = 90; $b.Tag = @{ St = $state; Page = $p }
+        $b.Add_Click({ & $this.Tag.St.Show $this.Tag.St $this.Tag.Page })
+        $state.Buttons[$p] = $b
+        [void]$state.Tabs.Children.Add($b)
+    }
+    if (-not $pages.Contains($Topic)) { $Topic = @($pages.Keys)[0] }
+    & $state.Show $state $Topic
     $w.FindName('HelpClose').Add_Click({ [Windows.Window]::GetWindow($this).Close() })
     [void]$w.ShowDialog()
 }
