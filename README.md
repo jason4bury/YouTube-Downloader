@@ -40,7 +40,7 @@ YouTube Downloader is a PowerShell/WPF tool for saving YouTube videos, whole pla
 
 ## 📦 Installation
 
-1. Download `YouTube-Downloader-v1.03.zip` from the [latest release](../../releases/latest) and unzip it wherever you like to keep it.
+1. Download `YouTube-Downloader-v1.04.zip` from the [latest release](../../releases/latest) and unzip it wherever you like to keep it.
 2. Double-click **YouTube Downloader.cmd** in the unzipped folder. It makes a **YouTube Downloader** shortcut there and in the Start menu, and starts the tool. From then on, use the shortcut, the Start menu or a pinned taskbar button.
 3. If yt-dlp or FFmpeg isn't installed, press **Install with winget** in the bar at the top of the window.
 
